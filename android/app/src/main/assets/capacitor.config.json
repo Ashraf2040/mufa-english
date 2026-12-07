@@ -1,0 +1,9 @@
+{
+	"appId": "app.mufaenglish",
+	"appName": "MUFA English",
+	"webDir": "public",
+	"server": {
+		"url": "https://mufa-english.vercel.app",
+		"cleartext": false
+	}
+}
