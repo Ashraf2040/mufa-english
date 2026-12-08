@@ -13,7 +13,7 @@
   --muted: #64748b;
   --bg: #f0fdfa;
   --card: #ffffff;
-  --line: #e2e8f0;
+  --line: #e5edeb;
   --gold: #f59e0b;
   --radius: 18px;
 }
@@ -23,6 +23,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg);
   color: var(--ink);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 button { font-family: inherit; cursor: pointer; }
@@ -57,16 +58,18 @@ a { color: var(--teal); }
 .topbar-menu button[role="menuitem"]:hover { background: var(--teal-light); }
 .chip { background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .chip-btn { background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
-.main { padding: 16px 14px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 6px rgba(15,118,110,.05); }
-.card h2 { margin: 0 0 6px; font-size: 18px; }
+/* Calm, professional base: relaxed spacing, soft shadows, tidy type. */
+.main { padding: 20px 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 8px rgba(15,118,110,.06); }
+.card h2 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.2px; }
 .card h3 { margin: 0 0 6px; font-size: 16px; }
 .muted { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .small { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .center { text-align: center; }
 
 /* ---------- buttons / inputs ---------- */
-.btn { display: inline-block; background: var(--teal); color: #fff; border: none; border-radius: 999px; padding: 12px 20px; font-size: 15px; font-weight: 700; }
+.btn { display: inline-block; background: var(--teal); color: #fff; border: none; border-radius: 999px; padding: 12px 20px; font-size: 15px; font-weight: 700; transition: background .18s ease, box-shadow .18s ease; }
+.btn:active { transform: translateY(1px); }
 .btn:hover { background: var(--teal-dark); }
 .btn.coral { background: var(--teal); }
 .btn.coral:hover { background: var(--teal-dark); }
@@ -77,7 +80,7 @@ a { color: var(--teal); }
 .btn.block { display: block; width: 100%; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn-sm { padding: 8px 14px; font-size: 13.5px; }
-.input, .select, .textarea { width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin: 6px 0 10px; background: #fff; color: var(--ink); }
+.input, .select, .textarea { width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin: 6px 0 12px; background: #fff; color: var(--ink); transition: border-color .18s ease; }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--teal); }
 label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .error { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 8px 0; }
@@ -210,6 +213,36 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 @media (max-width: 480px) {
   .call-controls { justify-content: center; }
   .call-controls .btn { padding: 8px 12px; font-size: 12.5px; }
+}
+
+/* ---------- live room: real-meeting layout ---------- */
+/* Proper video grid: 1 person fills, 2 side by side, 3-4 in a 2x2 grid.
+   Tiles keep a 4:3 feel and never collapse to slivers on mobile. */
+.video-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.video-tile video { aspect-ratio: 4 / 3; }
+/* Raised hand badge, top-right of a tile. */
+.hand-badge { position: absolute; top: 8px; right: 8px; font-size: 22px; background: #fffbe6; border: 2px solid #f59e0b; border-radius: 999px; padding: 2px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.18); animation: hand-wave 1.6s ease-in-out infinite; }
+@keyframes hand-wave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-12deg); } }
+/* Reham's coach tile: gentle breathing idle, teal ring pulse while she
+   speaks. Always labelled "AI coach" in the caption — never passed off
+   as a human participant. */
+.coach-tile .coach-photo img, .coach-tile .coach-photo svg { animation: coach-breathe 4.5s ease-in-out infinite; }
+@keyframes coach-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+.coach-tile.speaking .coach-photo img, .coach-tile.speaking .coach-photo svg { animation: coach-breathe 4.5s ease-in-out infinite, avatar-pulse 1.4s ease-out infinite; }
+/* Collapsible chat panel. */
+.room-chat.closed { display: none; }
+/* Pre-join lobby: camera preview + mic check side by side, stacked on mobile. */
+.lobby-check { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center; margin: 10px 0 14px; }
+.lobby-preview video, .lobby-preview .video-placeholder { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.lobby-mic .lbl { display: block; font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
+.lobby-mic .meter { height: 12px; }
+.lobby-mic .meter > i { transition: width .12s linear; background: var(--teal); }
+@media (max-width: 640px) {
+  .lobby-check { grid-template-columns: 1fr; }
+  .video-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 400px) {
+  .video-grid { grid-template-columns: 1fr; }
 }
 
 /* ---------- accessibility ---------- */

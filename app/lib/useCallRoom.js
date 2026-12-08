@@ -55,6 +55,10 @@ export function useCallRoom(roomCode, myName, opts) {
   const [recording, setRecording] = useState({ on: false, by: '', at: 0 });
   const [activeSpeaker, setActiveSpeaker] = useState(null);
   const [mediaDenied, setMediaDenied] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const [handRaised, setHandRaised] = useState(false);
+  const [hands, setHands] = useState({}); // peerId -> true while their hand is up
+  const stateRef = useRef({ camOff: false, muted: false, hand: false });
   const peerRef = useRef(null);
   const conns = useRef(new Map());
   const calls = useRef(new Map());
@@ -83,6 +87,7 @@ export function useCallRoom(roomCode, myName, opts) {
   const drop = useCallback((id) => {
     setRemotes((r) => r.filter((x) => x.id !== id));
     setScreenRemotes((r) => r.filter((x) => x.id !== id));
+    setHands((h) => { if (!(id in h)) return h; const n = { ...h }; delete n[id]; return n; });
     conns.current.delete(id);
     const c = calls.current.get(id); if (c) c.close();
     calls.current.delete(id);
@@ -258,6 +263,10 @@ export function useCallRoom(roomCode, myName, opts) {
     c.on('open', () => {
       conns.current.set(c.peer, c);
       c.send({ type: 'hello', from: nameRef.current });
+      // Tell the newcomer my current mic/camera/hand state so their
+      // tiles render me correctly even if I toggled before they joined.
+      try { c.send({ type: 'media', ...stateRef.current }); } catch (e) {}
+      if (stateRef.current.hand) { try { c.send({ type: 'hand', raised: true }); } catch (e) {} }
       // Send the current board to the newcomer so they are not blank.
       if (boardRef.current.length) { try { c.send({ type: 'wb-snapshot', strokes: boardRef.current }); } catch (e) {} }
       if (recording && recording.on) { try { c.send({ type: 'recording', ...recording }); } catch (e) {} }
@@ -271,6 +280,8 @@ export function useCallRoom(roomCode, myName, opts) {
     c.on('data', (d) => {
       const m = d || {};
       if (m.type === 'hello') upsert(c.peer, { name: m.from });
+      if (m.type === 'media') upsert(c.peer, { ...(m.camOff !== undefined ? { camOff: !!m.camOff } : {}), ...(m.muted !== undefined ? { muted: !!m.muted } : {}) });
+      if (m.type === 'hand') setHands((h) => ({ ...h, [c.peer]: !!m.raised }));
       if (m.type === 'chat') setChat((x) => [...x, { from: m.from, text: m.text, at: m.at }]);
       if (m.type === 'kick') leave();
       if (m.type === 'stage') setStage(m.stage || null);
@@ -390,8 +401,24 @@ export function useCallRoom(roomCode, myName, opts) {
     setChat((x) => [...x, { from: 'You', text: clean, at: m.at }]);
   };
   const toggleMute = () => {
-    localRef.current?.getAudioTracks().forEach((t) => { t.enabled = muted; });
-    setMuted(!muted);
+    const next = !muted;
+    localRef.current?.getAudioTracks().forEach((t) => { t.enabled = !next; });
+    setMuted(next);
+    stateRef.current.muted = next;
+    broadcast({ type: 'media', muted: next });
+  };
+  const toggleCamera = () => {
+    const next = !cameraOff;
+    localRef.current?.getVideoTracks().forEach((t) => { t.enabled = !next; });
+    setCameraOff(next);
+    stateRef.current.camOff = next;
+    broadcast({ type: 'media', camOff: next });
+  };
+  const toggleHand = () => {
+    const next = !handRaised;
+    setHandRaised(next);
+    stateRef.current.hand = next;
+    broadcast({ type: 'hand', raised: next });
   };
   const remove = (id) => {
     try { conns.current.get(id)?.send({ type: 'kick' }); } catch (e) {}
@@ -406,7 +433,7 @@ export function useCallRoom(roomCode, myName, opts) {
     localRef.current?.getTracks().forEach((t) => t.stop());
   }
   return {
-    local, remotes, chat, setChat, error, muted, connected, send, toggleMute, remove, leave,
+    local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave,
     screenRemotes, myScreen, isSharingScreen: !!myScreen, startScreenShare, stopScreenShare,
     screenShareSupported, isIOS,
     stage, broadcastStage,
