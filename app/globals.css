@@ -290,5 +290,6 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 /* scrollable bottom nav when many tabs */
 .bottomnav { overflow-x: auto; scrollbar-width: none; }
 .bottomnav::-webkit-scrollbar { display: none; }
-.bottomnav button { flex: 1 0 43px; font-size: 10px; padding-left: 0; padding-right: 0; }
+.bottomnav button { flex: 1 1 0; min-width: 0; font-size: 9.5px; padding-left: 0; padding-right: 0; white-space: nowrap; }
+@media (max-width: 380px) { .bottomnav button { font-size: 9px; } .bottomnav button .ico { font-size: 18px; } }
 .bottomnav button .ico { font-size: 18px; }
