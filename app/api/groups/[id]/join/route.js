@@ -1,5 +1,6 @@
 import { requireUser, isStorageError, storageErrorResponse } from '../../../../lib/auth';
 import { mutateDb, isGroupMember } from '../../../../lib/db';
+import { checkRateLimit } from '../../../../lib/ratelimit';
 export const dynamic = 'force-dynamic';
 // Join a group. Groups are private by default: joining needs the group's
 // invite code. Without a code, the request is saved as a pending request
@@ -8,6 +9,9 @@ export async function POST(req, { params }) {
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
+    // Invite-code guessing guard: 20 join attempts per user per 10 minutes.
+    const lim = checkRateLimit(`join:${auth.user.id}`, 20, 10 * 60 * 1000);
+    if (!lim.allowed) return Response.json({ error: 'too_many_attempts', message: 'Too many join attempts — please wait a few minutes and try again.' }, { status: 429 });
     const body = await req.json().catch(() => ({}));
     const code = String(body?.inviteCode || '').trim().toUpperCase();
     const out = await mutateDb(async (db) => {

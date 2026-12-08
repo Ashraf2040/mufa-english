@@ -1,6 +1,7 @@
 import { requireUser, isStorageError, storageErrorResponse } from '../../lib/auth';
 import { mutateDb, ensureProgress, awardXp } from '../../lib/db';
 import { assessInterviewAnswer } from '../../lib/assess';
+import { checkScoringRate } from '../../lib/ratelimit';
 export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
@@ -19,6 +20,9 @@ export async function POST(req) {
     if (!Array.isArray(answers) || answers.length === 0) {
       return Response.json({ error: 'answers_required', message: 'Please answer the interview questions first.' }, { status: 400 });
     }
+    // Scoring is the heaviest free endpoint — cap it per user.
+    const lim = checkScoringRate(auth.user.id);
+    if (!lim.allowed) return Response.json({ error: 'too_many_attempts', message: 'Too many interviews scored in a short time — please wait a minute and try again.' }, { status: 429 });
     // Re-score every answer server-side, from the raw text.
     // Typed answers are scored on content only (no pronunciation);
     // pronunciation is only scored for answers given by voice.
