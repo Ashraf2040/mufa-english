@@ -1,0 +1,87 @@
+'use client';
+import { useState, useMemo } from 'react';
+import { SOUNDS, GROUPS, COURSE_VIDEO } from '../data/phonics44';
+import { mouthSvg } from '../lib/mouthSvg';
+import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
+
+const KIND = { own: 'Video for this sound', pair: 'Video that compares this sound with another', set: 'Video that covers this sound in a group' };
+
+export default function PhonicsTab() {
+  const [sel, setSel] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const [zoom, setZoom] = useState(false);
+  const list = SOUNDS.filter((s) => filter === 'all' || s.group === filter);
+  const cur = sel ? SOUNDS.find((s) => s.sym === sel) : null;
+  const svg = useMemo(() => (cur ? mouthSvg(cur.mouth) : ''), [cur]);
+  const hear = (words) => { unlockSpeech(); speak(words.join('. ... ') + '.'); };
+
+  if (cur) {
+    const i = SOUNDS.indexOf(cur);
+    const v = cur.video || COURSE_VIDEO;
+    return (
+      <div>
+        {zoom && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,20,32,.92)', overflow: 'auto' }} onClick={() => setZoom(false)}>
+            <div style={{ position: 'sticky', top: 0, left: 0, padding: 10 }}><button className="btn btn-sm">✕ Close</button></div>
+            <div style={{ width: 980, maxWidth: 'none', margin: '0 auto 30px', background: '#f7f9fc', borderRadius: 12, overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: svg.replace(/width="530" height="400"/, 'style="width:980px;height:auto;display:block"') }} />
+          </div>
+        )}
+        <button className="btn ghost btn-sm" onClick={() => { stopSpeak(); setSel(null); }}>← All 44 sounds</button>
+        <div className="card" style={{ marginTop: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 44, fontWeight: 800, fontFamily: 'Georgia,serif', color: '#10375c' }}>/{cur.sym}/</div>
+            <div>
+              <div style={{ fontWeight: 800 }}>{GROUPS.find((g) => g.id === cur.group).name.replace(/s$/, '')} · {cur.voiced ? 'voiced' : 'voiceless'}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{cur.voiced ? 'Your throat vibrates.' : 'No vibration in your throat.'}</div>
+            </div>
+          </div>
+          <div role="button" tabIndex={0} aria-label="Enlarge diagram" onClick={() => setZoom(true)} style={{ margin: '10px -6px 4px', cursor: 'zoom-in' }} dangerouslySetInnerHTML={{ __html: svg.replace(/width="530" height="400"/, 'style="width:100%;height:auto;display:block"') }} />
+          <button className="btn ghost btn-sm" onClick={() => setZoom(true)}>🔍 Tap to enlarge the diagram</button>
+          {cur.mouth.end && <p className="muted" style={{ fontSize: 12.5, margin: '2px 0 8px' }}>The dashed yellow line shows where the tongue glides to.</p>}
+          <h3 style={{ margin: '10px 0 4px' }}>How to say it</h3>
+          <p style={{ margin: 0 }}>{cur.how}</p>
+          <h3 style={{ margin: '12px 0 4px' }}>Practice words</h3>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {cur.words.map((w) => <span key={w} className="pill" style={{ background: '#e6fffb', border: '1px solid #99e6dc', borderRadius: 999, padding: '6px 14px', fontWeight: 700 }}>{w}</span>)}
+            <button className="btn btn-sm" onClick={() => hear(cur.words)}>🔊 Hear the words</button>
+          </div>
+          <div className="notice" style={{ marginTop: 12 }}><b>Common mistake:</b> {cur.mistake}</div>
+          <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>
+          <a className="btn coral block" style={{ textDecoration: 'none', textAlign: 'center' }} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer">▶ {v.label}</a>
+          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{cur.video ? KIND[v.kind] : 'Full course'}. Opens YouTube (free).</div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} onClick={() => { stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>← /{SOUNDS[i - 1]?.sym}/</button>
+          <button className="btn" style={{ flex: 1 }} disabled={i === SOUNDS.length - 1} onClick={() => { stopSpeak(); setSel(SOUNDS[i + 1].sym); }}>/{SOUNDS[i + 1]?.sym}/ →</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>🔤 The 44 sounds of English</h2>
+        <p className="muted" style={{ marginTop: 0 }}>Tap a sound to see how your mouth and tongue move, hear practice words, and watch a video. Based on British English (RP).</p>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {[{ id: 'all', name: 'All 44' }, ...GROUPS].map((g) => (
+            <button key={g.id} className={'btn btn-sm' + (filter === g.id ? '' : ' ghost')} onClick={() => setFilter(g.id)}>{g.name}</button>
+          ))}
+        </div>
+      </div>
+      {GROUPS.filter((g) => filter === 'all' || g.id === filter).map((g) => (
+        <div key={g.id} className="card" style={{ marginTop: 10 }}>
+          <h3 style={{ marginTop: 0 }}>{g.name} <span className="muted" style={{ fontWeight: 500 }}>({g.n})</span></h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(68px,1fr))', gap: 8 }}>
+            {SOUNDS.filter((s) => s.group === g.id).map((s) => (
+              <button key={s.sym} onClick={() => setSel(s.sym)} style={{ minHeight: 64, borderRadius: 14, border: '2px solid ' + (s.voiced ? '#14b8a6' : '#f59e0b'), background: s.voiced ? '#ecfdfa' : '#fffbeb', fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: '#10375c' }} aria-label={`Sound ${s.sym}`}>
+                /{s.sym}/
+                <div style={{ fontFamily: 'inherit', fontSize: 11, fontWeight: 600, color: '#51606f' }}>{s.words[0]}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="muted" style={{ fontSize: 12.5 }}>Teal = voiced (throat vibrates). Amber = voiceless.</p>
+    </div>
+  );
+}
