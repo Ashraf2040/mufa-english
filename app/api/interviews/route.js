@@ -87,3 +87,25 @@ export async function POST(req) {
     return Response.json({ interview: saved });
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
 }
+
+// Save the subject-quiz result and the final evaluation (60% interview, 40% quiz).
+export async function PATCH(req) {
+  try {
+    const auth = await requireUser();
+    if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
+    const { id, correct, total, subject } = await req.json();
+    const c = Number(correct), t = Number(total);
+    if (!id || !Number.isFinite(c) || !Number.isFinite(t) || t < 1 || t > 30 || c < 0 || c > t) return Response.json({ error: 'bad_request' }, { status: 400 });
+    const saved = await mutateDb(async (db) => {
+      const p = ensureProgress(db, auth.user.id);
+      const r = (p.interviews || []).find((x) => x.id === id);
+      if (!r) return null;
+      const pct = Math.round((c / t) * 100);
+      r.quiz = { correct: c, total: t, pct, subject: String(subject || '').slice(0, 40) };
+      r.final = Math.round(r.overall * 0.6 + pct * 0.4);
+      return r;
+    });
+    if (!saved) return Response.json({ error: 'not_found' }, { status: 404 });
+    return Response.json({ interview: saved });
+  } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
+}
