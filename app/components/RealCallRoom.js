@@ -27,6 +27,8 @@ import { miaReplyFor } from '../lib/mia';
 import { firstName } from '../lib/personalize';
 import Whiteboard from './Whiteboard';
 import MaterialStage from './MaterialStage';
+import { MiaAvatar } from './Avatar';
+import { speak } from '../lib/speech';
 
 const PROMPTS = [
   'Introduce yourself in 30 seconds: name, where you are from, one thing you love.',
@@ -45,12 +47,13 @@ function initialsOf(label) {
   return s.toUpperCase();
 }
 
-export function VideoTile({ stream, label, mine, active, small, note }) {
+export function VideoTile({ stream, label, mine, active, small, note, camOff, hand, tileMuted }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current && stream) ref.current.srcObject = stream; }, [stream]);
+  const showVideo = stream && !camOff;
   return (
-    <figure style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: stream ? '#0b1f1e' : '#f0fdfa', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
-      {stream ? (
+    <figure className="video-tile" style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: showVideo ? '#0b1f1e' : '#f0fdfa', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
+      {showVideo ? (
         <video ref={ref} autoPlay playsInline muted={mine} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       ) : (
         <div className="video-placeholder" aria-label={`${label} — camera off`}>
@@ -58,7 +61,28 @@ export function VideoTile({ stream, label, mine, active, small, note }) {
           {note && <div className="vp-note">{note}</div>}
         </div>
       )}
-      <figcaption style={{ position: 'absolute', left: 6, bottom: 6, color: '#fff', background: '#0f766ecc', padding: '2px 8px', borderRadius: 999, fontSize: small ? 11 : 12 }}>{label}{active ? ' 🎙️' : ''}</figcaption>
+      {hand && <span className="hand-badge" role="img" aria-label="hand raised">✋</span>}
+      <figcaption style={{ position: 'absolute', left: 6, bottom: 6, color: '#fff', background: '#0f766ecc', padding: '2px 8px', borderRadius: 999, fontSize: small ? 11 : 12 }}>{label}{tileMuted ? ' 🔇' : ''}{active ? ' 🎙️' : ''}</figcaption>
+    </figure>
+  );
+}
+
+// Reham facilitates as a labelled AI coach: her photo (with a gentle
+// breathing idle motion and a pulse while she speaks), never pretending
+// to be a human participant.
+function RehamCoachTile({ small }) {
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => {
+    const h = (e) => setSpeaking(!!e.detail?.speaking);
+    window.addEventListener('mufa-mia-speaking', h);
+    return () => window.removeEventListener('mufa-mia-speaking', h);
+  }, []);
+  return (
+    <figure className={`video-tile coach-tile${speaking ? ' speaking' : ''}`} style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: speaking ? '3px solid #14b8a6' : '3px solid transparent', outlineOffset: 1 }}>
+      <div className="coach-photo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: small ? 72 : 140, background: 'linear-gradient(160deg,#ecfdf5,#f0fdfa)' }}>
+        <MiaAvatar size={small ? 52 : 92} />
+      </div>
+      <figcaption style={{ position: 'absolute', left: 6, bottom: 6, color: '#fff', background: '#0f766ecc', padding: '2px 8px', borderRadius: 999, fontSize: small ? 11 : 12 }}>Reham <span style={{ background: '#f59e0b', color: '#111', borderRadius: 999, padding: '0 6px', fontSize: small ? 9 : 10, fontWeight: 700 }}>AI coach</span>{speaking ? ' 🎙️' : ''}</figcaption>
     </figure>
   );
 }
@@ -104,7 +128,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
   const first = firstName({ name });
   const [attempt, setAttempt] = useState(0);
   const room = useCallRoom(code, name, { video, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, remove, leave, mediaDenied, turnConfigured } = room;
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaDenied, turnConfigured } = room;
   // Honest connecting state: if the peer has not connected after 10s,
   // say why (TURN) and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
@@ -120,6 +144,9 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     recording, broadcastRecording, activeSpeaker } = room;
   const [text, setText] = useState('');
   const [promptIdx, setPromptIdx] = useState(0);
+  const [chatOpen, setChatOpen] = useState(true);
+  const [unread, setUnread] = useState(0);
+  const seenRef = useRef(0);
   const [turns, setTurns] = useState(0);
   const [words, setWords] = useState(0);
   const [report, setReport] = useState(null);
@@ -135,6 +162,29 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     const t = setInterval(() => setPromptIdx((i) => (i + 1) % PROMPTS.length), 90000);
     return () => clearInterval(t);
   }, []);
+  // Unread chat badge while the panel is closed.
+  useEffect(() => {
+    if (chatOpen) { seenRef.current = chat.length; setUnread(0); }
+    else setUnread(Math.max(0, chat.length - seenRef.current));
+  }, [chat, chatOpen]);
+  // Reham speaks each prompt aloud, sentence by sentence with short
+  // pauses (natural pacing). The text always shows too; the voice is
+  // the device speech voice, and the tile is honestly labelled AI coach.
+  const spokeOnce = useRef(false);
+  useEffect(() => {
+    if (!connected) return undefined;
+    const parts = PROMPTS[promptIdx].split(/(?<=[.!?])\s+/).filter(Boolean);
+    let cancelled = false;
+    const t = setTimeout(() => {
+      const speakPart = (i) => {
+        if (cancelled || i >= parts.length) return;
+        speak(parts[i], () => { if (!cancelled) setTimeout(() => speakPart(i + 1), 650); });
+      };
+      speakPart(0);
+    }, spokeOnce.current ? 400 : 2500); // first prompt: let the call settle
+    spokeOnce.current = true;
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [promptIdx, connected]);
   // Recording elapsed time, shown to everyone while recording.
   useEffect(() => {
     if (!recording.on) { setRecSecs(0); return undefined; }
@@ -263,19 +313,21 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
-            <VideoTile stream={local} label="You" mine small active={activeSpeaker === 'me'} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
-            {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} />)}
+            <VideoTile stream={local} label="You" mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
+            {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} />)}
+            <RehamCoachTile small />
           </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
-          <VideoTile stream={local} label="You" mine active={activeSpeaker === 'me'} note={local ? '' : (mediaDenied ? 'Camera off — you are in chat-only mode' : 'Starting your camera…')} />
+        <div className="video-grid">
+          <VideoTile stream={local} label="You" mine active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? (cameraOff ? 'Camera off' : '') : (mediaDenied ? 'Camera off — you are in chat-only mode' : 'Starting your camera…')} />
           {remotes.map((r) => (
             <div key={r.id}>
-              <VideoTile stream={r.stream} label={r.name} active={activeSpeaker === r.id} />
-              {isHost && <button className="btn danger btn-sm" style={{ marginTop: 6 }} onClick={() => remove(r.id)}>Remove</button>}
+              <VideoTile stream={r.stream} label={r.name} active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} note={r.camOff ? 'Camera off' : ''} />
+              {isHost && <button className="btn danger btn-sm" style={{ marginTop: 6 }} onClick={() => remove(r.id)} aria-label={`Remove ${r.name} from the call`}>Remove</button>}
             </div>
           ))}
+          <RehamCoachTile />
           {remotes.length === 0 && <p className="muted">Waiting for friends to join with code <b>{code}</b>…</p>}
         </div>
       )}
@@ -285,23 +337,26 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         </div>
       )}
 
-      <div className="notice" style={{ marginTop: 10 }}><b>Reham (facilitator):</b> {PROMPTS[promptIdx]} <span className="small">— new prompt every 90 seconds.</span></div>
+      <div className="notice" style={{ marginTop: 10 }}><b>Reham (AI coach):</b> {PROMPTS[promptIdx]} <span className="small">— new prompt every 90 seconds, read aloud with short pauses.</span></div>
 
       <div className="call-controls">
-        <button className="btn ghost" onClick={toggleMute}>{muted ? '🔇 Unmute' : '🎤 Mute'}</button>
-        <button className="btn ghost" onClick={onShareScreen} disabled={!screenShareSupported && !isSharingScreen}>
+        <button className="btn ghost" onClick={toggleMute} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}>{muted ? '🔇 Unmute' : '🎤 Mute'}</button>
+        <button className="btn ghost" onClick={toggleCamera} disabled={mediaDenied || !local} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'}>{cameraOff ? '📷 Camera on' : '📷 Camera off'}</button>
+        <button className={`btn ${handRaised ? '' : 'ghost'}`} onClick={toggleHand} aria-label={handRaised ? 'Lower hand' : 'Raise hand'}>{handRaised ? '✋ Lower hand' : '✋ Raise hand'}</button>
+        <button className="btn ghost" onClick={onShareScreen} disabled={!screenShareSupported && !isSharingScreen} aria-label="Share screen">
           {isSharingScreen ? '■ Stop sharing' : '🖥️ Share screen'}
         </button>
-        <button className="btn ghost" onClick={() => fileRef.current?.click()}>📄 Share material</button>
+        <button className="btn ghost" onClick={() => fileRef.current?.click()} aria-label="Share a PDF or PowerPoint">📄 Share material</button>
         <input ref={fileRef} type="file" accept=".pdf,.ppt,.pptx" style={{ display: 'none' }} onChange={onMaterialFile} />
-        <button className={`btn ${stage?.kind === 'whiteboard' ? '' : 'ghost'}`} onClick={onWhiteboard}>✏️ Whiteboard</button>
+        <button className={`btn ${stage?.kind === 'whiteboard' ? '' : 'ghost'}`} onClick={onWhiteboard} aria-label="Open whiteboard">✏️ Whiteboard</button>
+        <button className="btn ghost" onClick={() => setChatOpen((o) => !o)} aria-label="Toggle chat panel">💬 Chat{unread > 0 ? ` (${unread})` : ''}</button>
         <span className="spacer" />
         {isHost && (
-          <button className={`btn ${rec.recording ? 'danger' : 'ghost'}`} onClick={onRecord} disabled={recording.on && !rec.recording}>
+          <button className={`btn ${rec.recording ? 'danger' : 'ghost'}`} onClick={onRecord} disabled={recording.on && !rec.recording} aria-label="Record call">
             {rec.recording ? `● Stop recording (${recTime})` : '● Record'}
           </button>
         )}
-        <button className="btn danger" onClick={endCall}>Leave call</button>
+        <button className="btn danger" onClick={endCall} aria-label="Leave call">Leave call</button>
       </div>
       <p className="small" style={{ marginTop: 8 }}>
         {isIOS
@@ -312,14 +367,16 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         {' '}The active speaker is shown with an orange ring.
       </p>
 
-      <h3 style={{ marginTop: 14 }}>Call chat</h3>
-      {filterNote && <div className="notice">{filterNote}</div>}
-      <div className="chat-box" aria-live="polite">
-        {chat.map((m, i) => <div key={i} className="chat-msg"><b>{m.from}:</b> {m.text}</div>)}
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input className="input" style={{ margin: 0 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendChat(); }} placeholder="Type in English… Reham will reply." maxLength={300} />
-        <button className="btn" onClick={sendChat}>Send</button>
+      <div className={`room-chat${chatOpen ? '' : ' closed'}`}>
+        <h3 style={{ marginTop: 14 }}>Call chat</h3>
+        {filterNote && <div className="notice">{filterNote}</div>}
+        <div className="chat-box" aria-live="polite">
+          {chat.map((m, i) => <div key={i} className="chat-msg"><b>{m.from}:</b> {m.text}</div>)}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input className="input" style={{ margin: 0 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendChat(); }} placeholder="Type in English… Reham will reply." maxLength={300} aria-label="Chat message" />
+          <button className="btn" onClick={sendChat}>Send</button>
+        </div>
       </div>
       <p className="small">Best for 2–4 people. {turnConfigured ? 'A TURN relay is configured for strict networks.' : 'Some networks need a TURN relay (not set up yet).'} iOS Safari needs a tap before audio plays.</p>
     </div>
