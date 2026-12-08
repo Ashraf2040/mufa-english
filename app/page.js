@@ -16,7 +16,7 @@ const MeetingRoom3D = dynamic(() => import('./components/MeetingRoom3D'), { ssr:
 import { assessAnswer } from './lib/assess';
 import { api } from './lib/api';
 import { humanError } from './lib/human-error';
-import { speak, stopSpeak, getRecognizer } from './lib/speech';
+import { speak, stopSpeak, getRecognizer, sayReham, isMuted, setMuted, unlockSpeech } from './lib/speech';
 import InterviewTab from './components/InterviewTab';
 
 function levelCompletion(progress, lv) {
@@ -642,6 +642,8 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const [callResult, setCallResult] = useState(null);
   const [callPosted, setCallPosted] = useState(false);
   const [callNote, setCallNote] = useState('');
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  useEffect(() => { setVoiceMuted(isMuted()); }, []);
   const prevReplyRef = useRef('');
   const [realActive, setRealActive] = useState(null);
   const [realJoinCode, setRealJoinCode] = useState('');
@@ -679,8 +681,10 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     const reply = miaReplyFor(text, prevReplyRef.current, first);
     prevReplyRef.current = reply;
     setChat((c) => [...c, { who: 'Reham', text: reply }]);
+    sayReham(reply);
   }
   function sendChatLine() {
+    unlockSpeech();
     if (!chatText.trim()) return;
     const filtered = cleanText(chatText);
     if (filtered.flagged) setCallNote('Some words were replaced with *** to keep the chat kind and safe. Personal details (phone, email, links) are never shared here.');
@@ -692,6 +696,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     setTimeout(() => miaReply(text), 600);
   }
   function speakInCall() {
+    unlockSpeech();
     if (!micOn) return;
     const r = getRecognizer();
     if (!r) { setCallNote('Voice recognition is not available in this browser — type in the chat below and Reham will reply and assess your typed lines.'); return; }
@@ -844,7 +849,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             <select className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
               {LIVE_TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <button className="btn coral block" onClick={() => { setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null); setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]); }}>📞 Join the call with Reham</button>
+            <button className="btn coral block" onClick={() => { setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null); unlockSpeech(); setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]); sayReham(`Welcome, ${first}! Our topic is ${topic}. Take turns, speak clearly, and have fun!`); }}>📞 Join the call with Reham</button>
           </>
         )}
         {inCall && (
@@ -869,7 +874,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
               </button>
               <p className="small">Tap SPEAK and talk — Reham listens with your microphone and assesses what she hears. Turn {turn + 1}: {['Introduce yourself in 30 seconds.', 'Say one thing you love about the topic.', 'Ask someone a question about the topic.', 'Give your opinion — agree or disagree, with a reason.'][turn % 4]}</p>
               <button className="btn soft btn-sm" onClick={() => setTurn((t) => t + 1)}>Next turn →</button>{' '}
-              <button className="btn ghost btn-sm" onClick={() => setMicOn((m) => !m)}>{micOn ? '🎤 Mic on' : '🔇 Mic off'}</button>
+              <button className="btn ghost btn-sm" onClick={() => setMicOn((m) => !m)}>{micOn ? '🎤 Mic on' : '🔇 Mic off'}</button>{' '}<button className="btn ghost btn-sm" onClick={() => { unlockSpeech(); setMuted(!isMuted()); setVoiceMuted(isMuted()); }}>{voiceMuted ? '🔇 Reham voice off' : '🔊 Reham voice on'}</button>
             </div>
             {callNote && <div className="notice">{callNote}</div>}
             <h3>Live feedback — background monitoring</h3>
