@@ -7,7 +7,7 @@ import { miaReplyFor } from './lib/mia';
 import { firstName, displaySpeaker } from './lib/personalize';
 import { cleanText } from './lib/safety';
 import RealCallRoom, { CreateRoomCard } from './components/RealCallRoom';
-import { MiaAvatar, InterviewScene } from './components/Avatar';
+import { MiaAvatar, InterviewScene, useIsSpeaking } from './components/Avatar';
 import { Report } from './components/Report';
 const Mia3D = dynamic(() => import('./components/Mia3D'), { ssr: false, loading: () => <MiaAvatar size={84} /> });
 const MeetingRoom3D = dynamic(() => import('./components/MeetingRoom3D'), { ssr: false });
@@ -600,6 +600,15 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
   );
 }
 
+// Reham's tile in the 2D call layout: her photo with a soft pulse ring
+// while she is speaking, instead of the old 👩‍🏫 emoji.
+function RehamHostTile() {
+  const rehamSpeaking = useIsSpeaking();
+  return (
+    <div className="tile on"><span className="dot live" /><img src="/avatars/brand128.png" alt="Reham, your English coach" className={`tag-avatar${rehamSpeaking ? ' speaking' : ''}`} />Reham — host{rehamSpeaking ? ' (speaking…)' : ''}</div>
+  );
+}
+
 function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const first = firstName(user);
   const [talk, setTalk] = useState(null);
@@ -726,7 +735,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const callTiles = (
     <div>
       <div className="tile on"><span className={`dot ${speaking ? 'live' : ''}`} />🎙️ You {speaking ? '(speaking…)' : ''}</div>
-      <div className="tile on"><span className="dot live" />👩‍🏫 Reham — host</div>
+      <RehamHostTile />
       {(group?.members || []).slice(0, 3).map((m, i) => <div key={i} className="tile"><span className="dot" />👤 Member {i + 1}</div>)}
     </div>
   );

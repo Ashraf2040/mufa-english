@@ -184,6 +184,34 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .room-screen { background: transparent; color: #fff; text-align: center; font-size: 11px; line-height: 1.4; pointer-events: none; width: 240px; }
 .room-screen b { font-size: 12px; }
 
+/* ---------- photo avatars (Reham + Ms. Carter) ---------- */
+/* The coach/interviewer photos, circular with the teal brand ring.
+   While the person speaks (mufa-mia-speaking), the ring pulses softly. */
+.photo-avatar { border-radius: 50%; object-fit: cover; border: 3px solid var(--teal); background: var(--teal-light); display: inline-block; flex: none; vertical-align: middle; }
+.photo-avatar.speaking { animation: avatar-pulse 1.4s ease-out infinite; }
+.photo-avatar.small { border-width: 2px; }
+@keyframes avatar-pulse { 0% { box-shadow: 0 0 0 0 rgba(15,118,110,.45); } 70% { box-shadow: 0 0 0 10px rgba(15,118,110,0); } 100% { box-shadow: 0 0 0 0 rgba(15,118,110,0); } }
+/* Small photo inside the 3D room name tag and the 2D call tiles. */
+.tag-avatar { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1.5px solid #fff; vertical-align: -5px; margin-right: 4px; }
+.tile .tag-avatar { width: 28px; height: 28px; border-color: var(--teal); display: block; margin: 0 auto 4px; }
+.tile .tag-avatar.speaking { animation: avatar-pulse 1.4s ease-out infinite; }
+
+/* ---------- real call room polish ---------- */
+/* Placeholder tile when a camera is off or permission was denied:
+   initials in a teal circle on soft mint, never a black box. */
+.video-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; min-height: inherit; background: linear-gradient(160deg, #f0fdfa, #ccfbf1); }
+.video-placeholder .initials { width: 64px; height: 64px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; letter-spacing: .5px; }
+.video-placeholder .vp-note { font-size: 12px; color: var(--teal-dark); font-weight: 700; padding: 0 10px; text-align: center; }
+/* One clean bottom control bar: icon + label, consistent pills,
+   red only for Leave and Record. */
+.call-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #f8fafc; border: 1px solid var(--line); border-radius: 16px; padding: 10px; margin-top: 12px; }
+.call-controls .btn { padding: 9px 14px; font-size: 13.5px; min-height: 40px; }
+.call-controls .spacer { flex: 1; }
+@media (max-width: 480px) {
+  .call-controls { justify-content: center; }
+  .call-controls .btn { padding: 8px 12px; font-size: 12.5px; }
+}
+
 /* ---------- accessibility ---------- */
 :focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; border-radius: 6px; }
 .bottomnav button { min-height: 44px; padding: 10px 2px 10px; }

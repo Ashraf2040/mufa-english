@@ -232,7 +232,7 @@ function RoomScene({ members, activeSpeaker, topic }) {
         </mesh>
       )}
       <Html position={[0, 1.78, -1.35]} center distanceFactor={10} zIndexRange={[10, 0]}>
-        <div className="room-tag mia">👩‍🏫 Reham — host{activeSpeaker === 'mia' ? ' — speaking' : ''}</div>
+        <div className="room-tag mia"><img src="/avatars/brand128.png" alt="" className="tag-avatar" />Reham — host{activeSpeaker === 'mia' ? ' — speaking' : ''}</div>
       </Html>
       {/* You + members */}
       <YouSeat active={activeSpeaker === 'you'} />
