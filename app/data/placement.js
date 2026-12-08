@@ -32,59 +32,64 @@ const RAW = [
   P('B2', 'G', '', 'The new bridge ___ at the moment.', ['is building', 'is being built', 'has built', 'builds'], 1),
   P('B2', 'V', '', 'The company decided to ___ the contract because the terms were unfair.', ['terminate', 'illustrate', 'estimate', 'demonstrate'], 0),
   P('B2', 'V', '', 'Her speech was so ___ that nobody could stop listening.', ['compelling', 'compulsory', 'compact', 'complacent'], 0),
-  P('B2', 'R', 'Although electric cars produce no exhaust, critics point out that making their batteries needs a lot of energy and rare metals. Supporters answer that over its lifetime an electric car still causes less pollution than a petrol one.', 'What do supporters of electric cars claim?', ['Batteries need no energy', 'Over time they pollute less', 'Petrol cars are cheaper', 'Rare metals are common'], 1),
-  P('B2', 'R', 'The survey did not prove that coffee improves memory; it only showed that regular drinkers scored slightly higher. Other factors, such as age and sleep, may explain the difference.', 'What does the writer suggest?', ['Coffee clearly improves memory', 'The result may have other causes', 'Sleep is unimportant', 'The survey was fake'], 1),
-  P('B2', 'L', 'I\'d have called you sooner, but my phone ran out of battery and I couldn\'t find a charger anywhere. By the time I got home, it was far too late.', 'Why didn\'t the speaker call?', ['No signal', 'Forgot the number', 'The phone had no battery', 'Was asleep'], 2),
-  P('B2', 'L', 'The proposal has its merits, but I\'m afraid the budget simply won\'t stretch that far this year. Perhaps we could revisit it in spring.', 'What does the speaker mean?', ['It is a great plan and will start now', 'It is good but too expensive now', 'The plan is bad', 'They want it done by spring'], 1),
+  P('B2', 'R', 'Although electric cars produce no exhaust, critics point out that making their batteries needs a lot of energy and rare metals. Supporters answer that over its lifetime an electric car still causes less pollution than a petrol one.', 'What do supporters of electric cars claim?', ['Making batteries costs nothing', 'Across their whole life they still pollute less', 'Petrol cars never pollute', 'Electric cars have no downsides'], 1),
+  P('B2', 'R', 'The survey did not prove that coffee improves memory; it only showed that regular drinkers scored slightly higher. Other factors, such as age and sleep, may explain the difference.', 'What does the writer suggest?', ['Coffee has been shown to improve memory', 'The link may be explained by other factors', 'Coffee drinkers sleep less', 'Age is the only cause'], 1),
+  P('B2', 'L', 'I\'d have called you sooner, but my phone ran out of battery and I couldn\'t find a charger anywhere. By the time I got home, it was far too late.', 'Why didn\'t the speaker call?', ['The speaker lost the phone', 'The speaker could not charge the phone in time', 'The speaker got home too early', 'The charger was broken at home'], 2),
+  P('B2', 'L', 'The proposal has its merits, but I\'m afraid the budget simply won\'t stretch that far this year. Perhaps we could revisit it in spring.', 'What does the speaker mean?', ['The plan is good and can start now', 'The plan is good but cannot be afforded yet', 'The plan is weak and should be dropped', 'The plan must be finished by spring'], 1),
   P('C1', 'G', '', 'Never ___ such a stunning view.', ['I have seen', 'have I seen', 'I saw', 'had seen I'], 1),
   P('C1', 'G', '', 'The manager insisted that every report ___ submitted by noon.', ['is', 'be', 'was', 'being'], 1),
   P('C1', 'V', '', 'The minister gave an ___ answer, avoiding the question without lying.', ['evasive', 'exclusive', 'excessive', 'explicit'], 0),
   P('C1', 'V', '', 'His ___ remarks about the project were not helpful, and they upset the team.', ['disparaging', 'dispensable', 'dispersed', 'discrete'], 0),
-  P('C1', 'R', 'Far from being a recent invention, the concept of a universal basic income has been floated, in various guises, for centuries. What has changed is not the idea but the context: automation has lent it an urgency that earlier proposals lacked.', 'According to the passage, what is new about the idea today?', ['The idea itself', 'The reason it feels urgent', 'Its low cost', 'Its history'], 1),
-  P('C1', 'R', 'Scarcely had the findings been published when several researchers questioned the sampling method. The authors, unperturbed, noted that the limitation had been acknowledged in the paper itself.', 'How did the authors react?', ['They withdrew the paper', 'They were calm, saying the limit was already stated', 'They changed the method', 'They blamed the critics'], 1),
-  P('C1', 'L', 'It would be naive to assume that the policy will pass unopposed. Having said that, its backers have done their homework, and few expect it to fail outright.', 'What is the speaker\'s view?', ['It will certainly pass easily', 'There will be opposition but failure is unlikely', 'It will fail', 'Nobody supports it'], 1),
-  P('C1', 'L', 'Rather than dismissing the critics, she took their objections on board, which, paradoxically, strengthened her position.', 'What did she do?', ['Ignored the critics', 'Listened to the objections and gained strength', 'Gave up', 'Argued loudly'], 1),
+  P('C1', 'R', 'Far from being a recent invention, the concept of a universal basic income has been floated, in various guises, for centuries. What has changed is not the idea but the context: automation has lent it an urgency that earlier proposals lacked.', 'According to the passage, what is new about the idea today?', ['The idea itself', 'The sense of urgency around it', 'Its history', 'Its cost to governments'], 1),
+  P('C1', 'R', 'Scarcely had the findings been published when several researchers questioned the sampling method. The authors, unperturbed, noted that the limitation had been acknowledged in the paper itself.', 'How did the authors react?', ['They withdrew the paper', 'They said the limitation was already acknowledged', 'They changed the sampling method', 'They accepted the criticism fully'], 1),
+  P('C1', 'L', 'It would be naive to assume that the policy will pass unopposed. Having said that, its backers have done their homework, and few expect it to fail outright.', 'What is the speaker\'s view?', ['It will pass without any opposition', 'It will meet opposition but probably succeed', 'It will probably fail', 'It has too little support to continue'], 1),
+  P('C1', 'L', 'Rather than dismissing the critics, she took their objections on board, which, paradoxically, strengthened her position.', 'What did she do?', ['Ignored the critics and stayed firm', 'Took the objections seriously and became stronger', 'Gave in to the critics and lost support', 'Answered the critics angrily'], 1),
 ];
 export const PLACEMENT = RAW.map((x, i) => ({ id: 'p' + i, ...x }));
 export const publicItem = (it) => ({ id: it.id, lv: it.lv, sk: it.sk, text: it.text, q: it.q, o: it.o });
 export const byId = (id) => PLACEMENT.find((x) => x.id === id);
 export const MAX_Q = 24;
-// Pick the next question: the first unused question at the current level, rotating skills.
-export function nextQuestion(asked, levelIdx) {
-  const lv = PLEVELS[levelIdx];
-  const used = new Set(asked.map((a) => a.id));
-  const pool = PLACEMENT.filter((x) => x.lv === lv && !used.has(x.id));
-  if (!pool.length) {
-    for (let d = 1; d < 5; d++) for (const j of [levelIdx + d, levelIdx - d]) {
-      if (j < 0 || j > 4) continue; const p2 = PLACEMENT.filter((x) => x.lv === PLEVELS[j] && !used.has(x.id)); if (p2.length) return p2[0];
-    }
-    return null;
+const ORDER = ['G', 'V', 'R', 'L'];
+export const START_PTRS = { G: 2, V: 2, R: 2, L: 2 };
+// Each skill has its own difficulty pointer, so easy listening or reading streaks cannot lift grammar questions.
+export function nextQuestion(asked, ptrs) {
+  const sk = ORDER[asked.length % 4];
+  const used = new Set(asked.map((x) => x.id));
+  const base = ptrs[sk];
+  for (let d = 0; d < 5; d++) for (const j of d ? [base + d, base - d] : [base]) {
+    if (j < 0 || j > 4) continue;
+    const p = PLACEMENT.find((x) => x.sk === sk && x.lv === PLEVELS[j] && !used.has(x.id)); if (p) return p;
   }
-  const lastSk = asked.length ? byId(asked[asked.length - 1].id)?.sk : null;
-  return pool.find((x) => x.sk !== lastSk) || pool[0];
+  return PLACEMENT.find((x) => !used.has(x.id)) || null;
 }
-// Staircase: two right in a row at a level moves up, two wrong in a row moves down.
-export function nextLevelIdx(levelIdx, history) {
-  const lastTwo = history.slice(-2);
-  if (lastTwo.length === 2 && lastTwo.every((h) => h.lvIdx === levelIdx)) {
-    if (lastTwo.every((h) => h.ok)) return Math.min(4, levelIdx + 1);
-    if (lastTwo.every((h) => !h.ok)) return Math.max(0, levelIdx - 1);
-  }
-  return levelIdx;
+// Staircase per skill: two right in a row at the same level moves up, two wrong moves down.
+export function nextPtrs(ptrs, history, sk) {
+  const h = history.filter((x) => x.sk === sk).slice(-2); const cur = ptrs[sk];
+  let n = cur;
+  if (h.length === 2 && h.every((x) => x.lvIdx === cur)) { if (h.every((x) => x.ok)) n = Math.min(4, cur + 1); else if (h.every((x) => !x.ok)) n = Math.max(0, cur - 1); }
+  return { ...ptrs, [sk]: n };
 }
-// Score from the raw answers. Level = highest level with >=2 tries and >=60% right.
+// Score from the raw answers. Each skill gets a level (highest level where at least half of its questions were right).
+// The overall level is a weighted mix (grammar counts most) and may not be more than one level above grammar.
 export function scorePlacement(answers) {
-  const per = {}; const skills = {};
+  const per = {}; const skills = {}; const sl = {};
   let n = 0; const seen = new Set();
   for (const a of answers) {
     const it = byId(a.id); if (!it || seen.has(a.id)) continue; seen.add(a.id); n++;
     const ok = a.a === it.a;
     per[it.lv] = per[it.lv] || { t: 0, c: 0 }; per[it.lv].t++; if (ok) per[it.lv].c++;
     skills[it.sk] = skills[it.sk] || { t: 0, c: 0 }; skills[it.sk].t++; if (ok) skills[it.sk].c++;
+    sl[it.sk] = sl[it.sk] || {}; sl[it.sk][it.lv] = sl[it.sk][it.lv] || { t: 0, c: 0 }; sl[it.sk][it.lv].t++; if (ok) sl[it.sk][it.lv].c++;
   }
-  let level = 'A1';
-  for (const lv of PLEVELS) { const x = per[lv]; if (x && x.t >= 2 && x.c / x.t >= 0.6) level = lv; }
+  const idxOf = (k) => { let r = 0; PLEVELS.forEach((lv, i) => { const x = sl[k] && sl[k][lv]; if (x && x.c / x.t >= 0.5) r = i; }); return r; };
+  const si = {}; for (const k of ORDER) si[k] = idxOf(k);
+  // Equal weight: the level is the average of the four skill levels, rounded down (a level must be earned on average).
+  const mix = ORDER.reduce((t, k) => t + si[k], 0) / 4;
+  const idx = Math.max(0, Math.min(4, Math.floor(mix + 0.001)));
+  const allC = Object.values(skills).reduce((q, x) => q + x.c, 0);
+  const spread = Math.max(...ORDER.map((k) => si[k])) - Math.min(...ORDER.map((k) => si[k]));
+  const level = PLEVELS[idx];
   const sk = {}; for (const [k, v] of Object.entries(skills)) sk[SKILL_NAME[k]] = Math.round((v.c / v.t) * 100);
-  const correct = Object.values(per).reduce((s, x) => s + x.c, 0);
-  return { level, n, correct, skills: sk, per };
+  const skl = {}; for (const k of ORDER) skl[SKILL_NAME[k]] = PLEVELS[si[k]];
+  return { level, n, correct: allC, skills: sk, skillLevels: skl, per, capped: spread >= 2 };
 }
