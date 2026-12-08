@@ -849,7 +849,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             <select className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
               {LIVE_TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <button className="btn coral block" onClick={() => { setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null); unlockSpeech(); setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]); sayReham(`Welcome, ${first}! Our topic is ${topic}. Take turns, speak clearly, and have fun!`); }}>📞 Join the call with Reham</button>
+            <button className="btn coral block" onClick={() => { setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null); unlockSpeech(); setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]); sayReham(group ? `Welcome, ${first}! Our topic is ${topic}. Take turns, speak clearly, and have fun!` : "Hi, I'm Reham, your English coach. It's so nice to see you. What would you like to talk about today?"); }}>📞 Join the call with Reham</button>
           </>
         )}
         {inCall && (

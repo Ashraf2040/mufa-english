@@ -1,6 +1,57 @@
 // ONE place to tune Reham's voice. Browser voices: rate 1 = normal speed.
 export const VOICE = { rate: 0.78, firstRate: 0.72, pitch: 0.95 };
 const PREFER_FEMALE = /samantha|karen|moira|tessa|serena|zira|aria|jenny|google (us|uk) english female|female/i;
+// Real lip-sync video clips of Reham (public/clips) for the FIXED lines
+// (welcome, closing, first teaching questions, call greeting). One shared
+// <video>; the room/call components mount it into her avatar while a clip
+// plays. Any problem falls back to the recording, then the browser voice.
+let clipMan = null, clipTried = false, vid = null;
+export function getClipVideo() {
+  if (typeof document === 'undefined') return null;
+  if (!vid) {
+    vid = document.createElement('video');
+    vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.setAttribute('webkit-playsinline', '');
+    vid.preload = 'auto'; vid.disableRemotePlayback = true; vid.controls = false; vid.setAttribute('disableRemotePlayback', ''); vid.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback');
+    vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;background:#000';
+  }
+  return vid;
+}
+function loadClips() {
+  if (clipTried || typeof window === 'undefined') return;
+  clipTried = true;
+  fetch('/clips/manifest.json').then((r) => (r.ok ? r.json() : [])).then((m) => {
+    clipMan = { exact: new Map(), pats: [] };
+    m.forEach((e) => { if (e.k) clipMan.exact.set(e.k, e.f); else clipMan.pats.push([new RegExp(e.re), e.f]); });
+  }).catch(() => { clipMan = null; });
+}
+function clipFor(text) {
+  if (!clipMan) return null;
+  const k = String(text).trim().toLowerCase().replace(/\s+/g, ' ');
+  if (clipMan.exact.has(k)) return clipMan.exact.get(k);
+  const t = String(text).trim().replace(/\s+/g, ' ');
+  for (const [re, f] of clipMan.pats) if (re.test(t)) return f;
+  return null;
+}
+function stopClip() { if (vid) { vid.onended = null; vid.onerror = null; try { vid.pause(); } catch (e) {} } }
+function playClip(file, text, onEnd) {
+  try {
+    const v = getClipVideo();
+    if (!v) return false;
+    v.muted = false; v.volume = 1;
+    v.onended = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
+    v.onerror = () => { miaSpeakingEvent(false); playRec(text, onEnd); };
+    v.src = '/clips/' + file;
+    miaSpeakingEvent(true, text, 0, true);
+    const pr = v.play();
+    if (pr && pr.catch) pr.catch(() => { stopClip(); miaSpeakingEvent(false); playRec(text, onEnd); });
+    return true;
+  } catch (e) { return false; }
+}
+function playRec(text, onEnd) {
+  const f = recFor(text);
+  if (f && playRecording(f, text, onEnd)) return true;
+  return speakSynth(text, onEnd);
+}
 let spokeOnce = false;
 // Natural neural-voice recordings (public/voice, Aria, made once offline)
 // for the FIXED interview lines. Anything else (or any failure) falls
@@ -15,7 +66,7 @@ function loadManifest() {
     m.forEach((e) => { if (e.k) manifest.exact.set(e.k, e.f); else manifest.pats.push([new RegExp(e.re), e.f]); });
   }).catch(() => { manifest = null; });
 }
-if (typeof window !== 'undefined') setTimeout(loadManifest, 0);
+if (typeof window !== 'undefined') setTimeout(() => { loadManifest(); loadClips(); }, 0);
 function recFor(text) {
   if (!manifest) return null;
   const k = String(text).trim().toLowerCase().replace(/\s+/g, ' ');
@@ -46,8 +97,8 @@ function pickEnglishVoice() {
 function ttsError(msg) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-tts-error', { detail: msg }));
 }
-function miaSpeakingEvent(speaking, text, charIndex) {
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-mia-speaking', { detail: { speaking, text: text || '', charIndex } }));
+function miaSpeakingEvent(speaking, text, charIndex, clip) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-mia-speaking', { detail: { speaking, text: text || '', charIndex, clip: !!clip } }));
 }
 let unlocked = false;
 export function isMuted() { try { return typeof window !== 'undefined' && localStorage.getItem('mufa-muted') === '1'; } catch (e) { return false; } }
@@ -56,18 +107,20 @@ export function setMuted(m) { try { localStorage.setItem('mufa-muted', m ? '1' :
 export function unlockSpeech() {
   if (unlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   unlocked = true;
-  loadManifest();
+  loadManifest(); loadClips();
+  try { const v = getClipVideo(); if (v) { v.muted = true; v.src = 'data:video/mp4;base64,'; v.play().catch(() => {}); v.pause(); v.muted = false; } } catch (e) {}
   try { if (!rec) rec = new Audio(); rec.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; rec.play().catch(() => {}); } catch (e) {}
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
 }
 // Reham's chat replies: spoken unless muted (also drives the speaking animation).
 export function sayReham(text) { if (isMuted()) return false; return speak(text); }
 export function speak(text, onEnd) {
-  loadManifest();
+  loadManifest(); loadClips();
+  stopClip();
   if (typeof window !== 'undefined') { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } }
-  const f = recFor(text);
-  if (f && playRecording(f, text, onEnd)) return true;
-  return speakSynth(text, onEnd);
+  const cf = clipFor(text);
+  if (cf && playClip(cf, text, onEnd)) return true;
+  return playRec(text, onEnd);
 }
 function speakSynth(text, onEnd) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -109,7 +162,7 @@ function speakSynth(text, onEnd) {
   cachedVoices = window.speechSynthesis.getVoices();
   return doSpeak();
 }
-export function stopSpeak() { if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); miaSpeakingEvent(false); }
+export function stopSpeak() { stopClip(); if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); miaSpeakingEvent(false); }
 export function getRecognizer() {
   if (typeof window === 'undefined') return null;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

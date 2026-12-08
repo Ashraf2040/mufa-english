@@ -5,6 +5,7 @@
 // photo, kept only on their device. Sizes use % and clamp() so it fits
 // any width.
 import { useEffect, useState } from 'react';
+import useClipVideo from './useClipVideo';
 
 export const PHOTO_KEY = 'mufa-profile-photo';
 export function getMyPhoto() { try { return localStorage.getItem(PHOTO_KEY) || ''; } catch (e) { return ''; } }
@@ -21,6 +22,7 @@ export function useMyPhoto() {
 
 export default function OverheadRoom({ focus = 'carter', subject = '', phase = '', questionNo = 1, totalQuestions = 11, name = 'You', onEnd }) {
   const photo = useMyPhoto();
+  const { box, on } = useClipVideo();
   const speaking = focus === 'carter';
   const A = 'clamp(58px, 25%, 112px)';
   return (
@@ -33,7 +35,7 @@ export default function OverheadRoom({ focus = 'carter', subject = '', phase = '
         .ovr .paper { position: absolute; left: 50%; top: 55%; width: 22%; height: 11%; transform: translate(-30%, -50%) rotate(-4deg); background: #fff; border-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
         .ovr .cup { position: absolute; left: 33%; top: 52%; width: 5%; aspect-ratio: 1; border-radius: 50%; background: #f8fafc; box-shadow: 0 2px 4px rgba(0,0,0,.4); }
         .ovr .seat { position: absolute; left: 50%; transform: translateX(-50%); width: calc(var(--a) * 1.15); height: calc(var(--a) * .8); border-radius: 40% 40% 30% 30%; background: #334155; box-shadow: 0 6px 12px rgba(0,0,0,.45); }
-        .ovr .ava { position: absolute; left: 50%; transform: translateX(-50%); width: var(--a); height: var(--a); border-radius: 50%; border: 4px solid #fff; background: #94a3b8 center / cover; box-shadow: 0 6px 14px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }
+        .ovr .ava { position: absolute; overflow: hidden; left: 50%; transform: translateX(-50%); width: var(--a); height: var(--a); border-radius: 50%; border: 4px solid #fff; background: #94a3b8 center / cover; box-shadow: 0 6px 14px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }
         .ovr .glow { box-shadow: 0 0 0 5px #2dd4bf, 0 0 28px 10px rgba(45,212,191,.65); animation: ovr-p 1.3s ease-in-out infinite; }
         @keyframes ovr-p { 50% { box-shadow: 0 0 0 7px #5eead4, 0 0 36px 14px rgba(45,212,191,.35); } }
         .ovr .tag { position: absolute; left: 50%; transform: translateX(-50%); background: #0f766e; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); z-index: 2; }
@@ -52,7 +54,7 @@ export default function OverheadRoom({ focus = 'carter', subject = '', phase = '
           <span className="chip">{subject}{phase ? ` · ${phase}` : ''} · Q{questionNo}/{totalQuestions}</span>
         </div>
         <div className="seat" style={{ top: 'calc(40px + 2%)' }} />
-        <div className={`ava ${speaking ? 'glow' : ''}`} style={{ top: 'calc(36px + 2%)', backgroundImage: 'url(/avatars/face512.png)', backgroundPosition: 'center 22%' }} />
+        <div className={`ava ${speaking ? 'glow' : ''}`} style={{ top: 'calc(36px + 2%)', backgroundImage: 'url(/avatars/face512.png)', backgroundPosition: 'center 22%', overflow: 'hidden' }}><div ref={box} style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: on ? 'block' : 'none' }} /></div>
         <div className="tag" style={{ top: 'calc(36px + 2% + var(--a) + 5px)' }}>Reham, HR interviewer</div>
         {speaking && <div className="waves" style={{ top: 'calc(36px + 2% + var(--a) * .45)', left: 'calc(50% + var(--a) * .62)', transform: 'none' }} aria-hidden="true"><i /><i style={{ animationDelay: '.15s' }} /><i style={{ animationDelay: '.3s' }} /><i style={{ animationDelay: '.45s' }} /></div>}
         <div className="desk" /><div className="paper" /><div className="cup" />

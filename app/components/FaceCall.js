@@ -8,6 +8,7 @@
 // the owner chose her real photo. The camera stays ON THE DEVICE: it
 // is never recorded, uploaded, or sent anywhere.
 import { useEffect, useRef, useState } from 'react';
+import useClipVideo from './useClipVideo';
 
 const PHOTO = '/avatars/face512.png';
 const PHOTO_FALLBACK = '/avatars/brand512.png';
@@ -23,6 +24,7 @@ export default function FaceCall({ speaking, lite = false, children }) {
   const [camErr, setCamErr] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const videoRef = useRef(null);
+  const clip = useClipVideo();
   const streamRef = useRef(null);
 
   useEffect(() => {
@@ -91,6 +93,7 @@ export default function FaceCall({ speaking, lite = false, children }) {
           onError={(e) => { if (!e.currentTarget.dataset.fb) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = PHOTO_FALLBACK; } }}
           alt="Reham, your English coach"
         />
+        <div ref={clip.box} style={{ position: 'absolute', inset: 0, display: clip.on ? 'block' : 'none', background: '#000' }} />
         <div className="fc-scrim" />
         <div className={`fc-glow ${speaking ? 'speaking' : ''}`} />
         <div className="fc-nametag"><img src="/avatars/brand128.png" alt="" />Reham — your coach</div>
