@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { PLEVELS, SKILL_NAME, MAX_Q, byId, nextQuestion, nextLevelIdx, publicItem } from '../data/placement';
+import { PLEVELS, SKILL_NAME, MAX_Q, START_PTRS, byId, nextQuestion, nextPtrs } from '../data/placement';
 import { speak, unlockSpeech } from '../lib/speech';
 
 const LNAME = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-intermediate', C1: 'Advanced' };
@@ -10,13 +10,13 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
   const [phase, setPhase] = useState('card'); // card | test | result
   const [asked, setAsked] = useState([]); // [{id,a}]
   const [hist, setHist] = useState([]); // [{lvIdx, ok}]
-  const [lvIdx, setLvIdx] = useState(1);
+  const [ptrs, setPtrs] = useState(START_PTRS);
   const [cur, setCur] = useState(null);
   const [pick, setPick] = useState(-1);
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const start = () => { setAsked([]); setHist([]); setLvIdx(1); setPick(-1); setErr(''); setCur(nextQuestion([], 1)); setPhase('test'); };
+  const start = () => { setAsked([]); setHist([]); setPtrs(START_PTRS); setPick(-1); setErr(''); setCur(nextQuestion([], START_PTRS)); setPhase('test'); };
   const finish = async (answers) => {
     setBusy(true); setErr('');
     try {
@@ -30,11 +30,11 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
     if (pick < 0) return;
     const it = byId(cur.id);
     const answers = [...asked, { id: cur.id, a: pick }];
-    const h = [...hist, { lvIdx: PLEVELS.indexOf(it.lv), ok: pick === it.a }];
+    const h = [...hist, { sk: it.sk, lvIdx: PLEVELS.indexOf(it.lv), ok: pick === it.a }];
     setAsked(answers); setHist(h); setPick(-1);
     if (answers.length >= MAX_Q) return finish(answers);
-    const li = nextLevelIdx(lvIdx, h); setLvIdx(li);
-    const nq = nextQuestion(answers, li);
+    const np = nextPtrs(ptrs, h, it.sk); setPtrs(np);
+    const nq = nextQuestion(answers, np);
     if (!nq) return finish(answers);
     setCur(nq);
   };
@@ -54,7 +54,8 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
           <h3 style={{ margin: 0 }}>Your level: {LNAME[pl?.level]}</h3>
           <p className="muted" style={{ margin: '4px 0' }}>{pl?.correct} of {pl?.n} right · saved to Progress and your reports</p>
         </div>
-        {Object.entries(pl?.skills || {}).map(([k, v]) => (<div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}><span style={{ width: 90, fontWeight: 700, fontSize: 13 }}>{k}</span><div style={{ flex: 1, height: 12, background: '#e2e8f0', borderRadius: 6 }}><div style={{ width: v + '%', height: 12, background: '#14b8a6', borderRadius: 6 }} /></div><span style={{ width: 40, fontSize: 13 }}>{v}%</span></div>))}
+        {Object.entries(pl?.skills || {}).map(([k, v]) => (<div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}><span style={{ width: 90, fontWeight: 700, fontSize: 13 }}>{k}</span><div style={{ flex: 1, height: 12, background: '#e2e8f0', borderRadius: 6 }}><div style={{ width: v + '%', height: 12, background: '#14b8a6', borderRadius: 6 }} /></div><span style={{ width: 62, fontSize: 12 }}>{v}% · {pl?.skillLevels?.[k] || ''}</span></div>))}
+        {pl?.capped && <p className="muted" style={{ fontSize: 13, margin: '4px 0' }}>Your four skills are far apart. Your level is their average, so practise your weakest skill to move up.</p>}
         <p className="muted" style={{ fontSize: 13 }}>Learn and Grammar now open at {pl?.level}. You can still pick any level. Speaking is practised in Coach, Live and Interview, not in this test.</p>
         <button className="btn btn-sm" onClick={() => setPhase('card')}>Done</button>
       </div>
