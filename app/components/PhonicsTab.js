@@ -3,10 +3,13 @@ import { useState, useMemo } from 'react';
 import { SOUNDS, GROUPS, COURSE_VIDEO } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
+import QuickCheck from './QuickCheck';
+import { phonicsQuiz } from '../data/quickChecks';
 
 const KIND = { own: 'Video for this sound', pair: 'Video that compares this sound with another', set: 'Video that covers this sound in a group' };
 
-export default function PhonicsTab() {
+export default function PhonicsTab({ progress, refresh }) {
+  const checks = (progress && progress.checks) || {};
   const [sel, setSel] = useState(null);
   const [filter, setFilter] = useState('all');
   const [zoom, setZoom] = useState(false);
@@ -49,6 +52,7 @@ export default function PhonicsTab() {
           <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>
           <a className="btn coral block" style={{ textDecoration: 'none', textAlign: 'center' }} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer">▶ {v.label}</a>
           <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{cur.video ? KIND[v.kind] : 'Full course'}. Opens YouTube (free).</div>
+          <QuickCheck key={cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} onClick={() => { stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>← /{SOUNDS[i - 1]?.sym}/</button>
@@ -61,7 +65,7 @@ export default function PhonicsTab() {
     <div>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>🔤 The 44 sounds of English</h2>
-        <p className="muted" style={{ marginTop: 0 }}>Tap a sound to see how your mouth and tongue move, hear practice words, and watch a video. Based on British English (RP).</p>
+        <p className="muted" style={{ marginTop: 0 }}>{Object.keys(checks).filter((k) => k.startsWith('phonics:')).length} of 44 quick checks done. Tap a sound to see how your mouth and tongue move, hear practice words, and watch a video. Based on British English (RP).</p>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {[{ id: 'all', name: 'All 44' }, ...GROUPS].map((g) => (
             <button key={g.id} className={'btn btn-sm' + (filter === g.id ? '' : ' ghost')} onClick={() => setFilter(g.id)}>{g.name}</button>
@@ -74,7 +78,7 @@ export default function PhonicsTab() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(68px,1fr))', gap: 8 }}>
             {SOUNDS.filter((s) => s.group === g.id).map((s) => (
               <button key={s.sym} onClick={() => setSel(s.sym)} style={{ minHeight: 64, borderRadius: 14, border: '2px solid ' + (s.voiced ? '#14b8a6' : '#f59e0b'), background: s.voiced ? '#ecfdfa' : '#fffbeb', fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: '#10375c' }} aria-label={`Sound ${s.sym}`}>
-                /{s.sym}/
+                /{s.sym}/{typeof checks['phonics:' + s.sym] === 'number' && <span style={{ fontSize: 12, color: checks['phonics:' + s.sym] >= 70 ? '#15803d' : '#b45309' }}> ✓</span>}
                 <div style={{ fontFamily: 'inherit', fontSize: 11, fontWeight: 600, color: '#51606f' }}>{s.words[0]}</div>
               </button>
             ))}

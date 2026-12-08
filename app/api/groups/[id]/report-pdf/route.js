@@ -14,6 +14,12 @@ function studentStats(p, level) {
   }
   return out;
 }
+const checksBlock = (p) => {
+  const ck = (p && p.checks) || {};
+  const g = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; };
+  const ph = g('phonics:'), gr = g('grammar:');
+  return `<h2>Sounds and grammar quick checks</h2><table><tr><th>Area</th><th>Checked</th><th>Average (best scores)</th></tr><tr><td>English sounds (Phonics)</td><td>${ph.n} of 44</td><td>${ph.avg === null ? '-' : ph.avg + '%'}</td></tr><tr><td>Grammar rules</td><td>${gr.n}</td><td>${gr.avg === null ? '-' : gr.avg + '%'}</td></tr></table>`;
+};
 const bar = (v) => `<div class="bar"><i style="width:${v ?? 0}%"></i></div>`;
 const CSS = `*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1e293b;margin:0;background:#eef7f5}
 .page{width:210mm;min-height:297mm;margin:10px auto;background:#fff;padding:16mm 15mm;box-shadow:0 2px 14px #0002;position:relative}
@@ -89,6 +95,7 @@ ${rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.done}/${r.tot}</td>
     const body = `<div class="page">${head('Student report', `${lv === 'all' ? 'All levels' : 'Level ' + lv} · ${date}`)}
 <h1>${esc(name)}</h1><div style="font-size:12px;color:#475569">Class: ${esc(g.name)} · Teacher / manager: ${esc(auth.user.name)}</div>
 <div class="kpi"><div><b>${avg ?? '—'}</b><span>Average score</span></div><div><b>${done}/${tot}</b><span>Lessons done</span></div><div><b>${p.xp || 0}</b><span>XP points</span></div><div><b>${p.streak || 0}</b><span>Day streak</span></div></div>
+${checksBlock(p)}
 <h2>What ${esc(name.split(' ')[0])} does well</h2><p style="font-size:12px">${strong.map(([k, v]) => `<span class="pill">${esc(k)} ${v}</span>`).join('') || 'Not enough lessons yet to say.'}</p>
 <h2>What to practise next</h2><p style="font-size:12px">${weak.map(([k, v]) => `<span class="pill warn">${esc(k)} ${v}</span>`).join('') || 'Nothing urgent. Keep going!'}${Object.keys(bySkill).length < SKILLS.length ? ' <span class="pill warn">Some skills not started</span>' : ''}</p>
 ${levelBlocks}
