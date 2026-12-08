@@ -461,9 +461,9 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     return (
       <div className="card center">
         {fin.quiz && (
-          <div className="card" style={{ background: '#f0fdfa' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#0f766e' }}>FINAL EVALUATION</div>
-            <p style={{ fontSize: 44, fontWeight: 900, color: '#0f766e', margin: '4px 0' }}>{fin.final} / 100</p>
+          <div className="card" style={{ background: 'var(--tint)' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>FINAL EVALUATION</div>
+            <p style={{ fontSize: 44, fontWeight: 900, color: 'var(--accent)', margin: '4px 0' }}>{fin.final} / 100</p>
             <div className="meter-row"><span className="lbl">🎤 Interview (60%)</span><div className="meter"><i style={{ width: `${fin.overall}%` }} /></div><b>{fin.overall}</b></div>
             <div className="meter-row"><span className="lbl">📝 {fin.quiz.subject} quiz (40%)</span><div className="meter"><i style={{ width: `${fin.quiz.pct}%` }} /></div><b>{fin.quiz.pct}</b></div>
             <p className="small muted">Quiz: {fin.quiz.correct} of {fin.quiz.total} correct.</p>
@@ -473,7 +473,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <div style={{ fontSize: 44 }}>🎓</div>
         <h2>Interview complete!</h2>
         <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Reham • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
-        <p style={{ fontSize: 34, fontWeight: 900, color: '#0f766e' }}>{result.overall} / 100</p>
+        <p style={{ fontSize: 34, fontWeight: 900, color: 'var(--accent)' }}>{result.overall} / 100</p>
         {Object.entries(result.perPhase).map(([k, v]) => (
           <div key={k} className="meter-row"><span className="lbl">{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
         ))}
@@ -642,7 +642,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           {(flow === 'listening' || flow === 'countdown') && (
             <div className="notice" style={{ marginTop: 8 }}>
               <b>🎙️ I heard:</b> {answer.trim() ? <span>“{answer}”</span> : <span className="muted">nothing yet…</span>}
-              {liveHeard && <i style={{ color: '#0f766e' }}> {liveHeard}</i>}
+              {liveHeard && <i style={{ color: 'var(--accent)' }}> {liveHeard}</i>}
             </div>
           )}
           {micError && <div className="error" style={{ marginTop: 8 }}>{micError}</div>}

@@ -101,7 +101,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .level-card.sel .muted { color: #ccfbf1; }
 .level-card b { font-size: 24px; }
 .level-card .lname { font-weight: 800; font-size: 14px; }
-.bar { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.bar { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; margin-top: 8px; }
 .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), #14b8a6); border-radius: 99px; }
 .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .skill-btn { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; font-size: 14px; font-weight: 700; color: var(--ink); }
@@ -125,7 +125,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .phonics-btn.sel { border-color: var(--teal); background: var(--teal-light); }
 .meter-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13.5px; }
 .meter-row .lbl { width: 110px; font-weight: 700; }
-.meter { flex: 1; height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+.meter { flex: 1; height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; }
 .meter > i { display: block; height: 100%; background: var(--teal); }
 .meter.live > i { background: var(--teal); transition: width .4s; }
 .speak-btn { width: 84px; height: 84px; border-radius: 50%; border: none; background: var(--teal); color: #fff; font-size: 15px; font-weight: 800; box-shadow: 0 6px 20px rgba(15,118,110,.4); }
@@ -140,7 +140,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .chat-msg b { color: var(--teal-dark); }
 .video-wrap { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 12px; margin: 8px 0; }
 .video-wrap iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
-.cert { border: 3px solid var(--gold); border-radius: 16px; padding: 18px; text-align: center; background: linear-gradient(160deg, #fffbeb, #fff); margin: 10px 0; }
+.cert { color: #134e4a; border: 3px solid var(--gold); border-radius: 16px; padding: 18px; text-align: center; background: linear-gradient(160deg, #fffbeb, #fff); margin: 10px 0; }
 .cert h3 { color: var(--gold); margin: 4px 0; }
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
 .stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; text-align: center; }

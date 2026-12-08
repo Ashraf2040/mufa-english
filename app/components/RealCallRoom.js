@@ -79,7 +79,7 @@ function RehamCoachTile({ small }) {
   }, []);
   return (
     <figure className={`video-tile coach-tile${speaking ? ' speaking' : ''}`} style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: speaking ? '3px solid #14b8a6' : '3px solid transparent', outlineOffset: 1 }}>
-      <div className="coach-photo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: small ? 72 : 140, background: 'linear-gradient(160deg,#ecfdf5,#f0fdfa)' }}>
+      <div className="coach-photo" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: small ? 72 : 140, background: 'linear-gradient(160deg,var(--okbg),var(--tint))' }}>
         <MiaAvatar size={small ? 52 : 92} />
       </div>
       <figcaption style={{ position: 'absolute', left: 6, bottom: 6, color: '#fff', background: '#0f766ecc', padding: '2px 8px', borderRadius: 999, fontSize: small ? 11 : 12 }}>Reham <span style={{ background: '#f59e0b', color: '#111', borderRadius: 999, padding: '0 6px', fontSize: small ? 9 : 10, fontWeight: 700 }}>AI coach</span>{speaking ? ' 🎙️' : ''}</figcaption>
