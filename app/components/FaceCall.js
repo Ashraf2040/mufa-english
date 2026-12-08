@@ -1,48 +1,34 @@
 'use client';
-// Face-to-face live call with Reham: a video-call layout — Reham fills
-// the stage (her real rigged 3D avatar, lip-synced to her voice, with
-// speaking/listening expressions and natural idle motion), and the
-// learner's own camera appears as a self-view tile. The camera stream
-// stays ON THE DEVICE: it is never recorded, uploaded, or sent
-// anywhere — getUserMedia feeds only this local <video> element.
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
-import RehamGLB from './RehamGLB';
+// Face-to-face live call with Reham — her REAL full photo fills the
+// call frame like a video-call portrait (whole picture visible, face
+// never cut), over a soft blurred backdrop of the same photo that
+// fills any letterbox gap. Overlays: name tag, call timer, speaking
+// glow + animated sound waves, calm "listening" state, round call
+// controls, and the learner's self-view tile. No 3D Reham anywhere —
+// the owner chose her real photo. The camera stays ON THE DEVICE: it
+// is never recorded, uploaded, or sent anywhere.
+import { useEffect, useRef, useState } from 'react';
 
-function FaceStage({ expr }) {
-  return (
-    <>
-      <ambientLight intensity={0.75} color="#fff1de" />
-      <directionalLight position={[2.5, 4, 3.5]} intensity={1.05} color="#ffffff" castShadow />
-      <directionalLight position={[-3, 2.5, -2]} intensity={0.35} color="#d7ecff" />
-      {/* soft room backdrop so she does not float on flat colour */}
-      <mesh position={[0, 1.6, -1.2]}>
-        <planeGeometry args={[8, 4.5]} />
-        <meshStandardMaterial color="#fdf8f0" />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <planeGeometry args={[8, 6]} />
-        <meshStandardMaterial color="#e7d9c4" />
-      </mesh>
-      {/* bust framing: origin at her feet; the camera sits at head
-          height and looks at her face (y≈1.55 of the ~1.7-unit figure),
-          so her face and upper body fill the frame like a video call. */}
-      <group position={[0, 0, 0]}>
-        <RehamGLB expression={expr} />
-      </group>
-      <Html position={[0, 2.05, 0]} center distanceFactor={8} zIndexRange={[10, 0]}>
-        <div className="room-tag mia"><img src="/avatars/brand128.png" alt="" className="tag-avatar" />Reham — your coach</div>
-      </Html>
-    </>
-  );
+const PHOTO = '/avatars/face512.png';
+const PHOTO_FALLBACK = '/avatars/brand512.png';
+
+function fmt(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export default function FaceCall({ speaking, lite = false }) {
+export default function FaceCall({ speaking, lite = false, children }) {
   const [camOn, setCamOn] = useState(false);
   const [camErr, setCamErr] = useState('');
+  const [elapsed, setElapsed] = useState(0);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   async function toggleCam() {
     if (camOn) {
@@ -65,38 +51,65 @@ export default function FaceCall({ speaking, lite = false }) {
 
   return (
     <div>
-      <div className="facecall-stage" style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: '#0f172a' }}>
-        {lite ? (
-          <div className="tile on" style={{ padding: '28px 12px', textAlign: 'center' }}>
-            <span className={`dot ${speaking ? 'live' : ''}`} />
-            <img src="/avatars/brand128.png" alt="Reham, your English coach" className={`tag-avatar${speaking ? ' speaking' : ''}`} style={{ width: 84, height: 84, borderRadius: '50%' }} />
-            <div style={{ fontWeight: 800, marginTop: 6 }}>Reham — host{speaking ? ' (speaking…)' : ' (listening…)'}</div>
-          </div>
-        ) : (
-          <div style={{ height: 340 }}>
-            <Canvas camera={{ position: [0, 1.52, 1.25], fov: 34 }} dpr={[1, 2]} onCreated={({ camera }) => camera.lookAt(0, 1.48, 0)}>
-              <Suspense fallback={null}>
-                <FaceStage expr={speaking ? 'explaining' : 'listening'} />
-              </Suspense>
-            </Canvas>
-          </div>
-        )}
-        {/* self-view tile, bottom right — camera stays on this device */}
+      <style>{`
+        .fc-stage { position: relative; border-radius: 16px; overflow: hidden; background: #1c1917; aspect-ratio: 4 / 4.6; max-height: 520px; }
+        .fc-bg { position: absolute; inset: -40px; background-position: center; background-size: cover; filter: blur(46px) saturate(1.15) brightness(1.05); transform: scale(1.15); }
+        .fc-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: fc-breathe 4.6s ease-in-out infinite; }
+        @keyframes fc-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.018); } }
+        .fc-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(to top, rgba(15,15,14,.72), rgba(15,15,14,0)); pointer-events: none; }
+        .fc-glow { position: absolute; inset: 0; pointer-events: none; }
+        .fc-glow.speaking { animation: fc-edges 1.15s ease-in-out infinite; }
+        @keyframes fc-edges { 0%,100% { box-shadow: inset 0 0 0 3px rgba(45,212,191,.55), inset 0 0 34px rgba(45,212,191,.25); } 50% { box-shadow: inset 0 0 0 4px rgba(45,212,191,.95), inset 0 0 52px rgba(45,212,191,.4); } }
+        .fc-waves { position: absolute; left: 0; right: 0; bottom: 64px; display: flex; gap: 5px; align-items: flex-end; justify-content: center; height: 26px; }
+        .fc-waves i { width: 5px; border-radius: 3px; background: #5eead4; display: block; }
+        .fc-waves.on i { animation: fc-wave 0.9s ease-in-out infinite; }
+        .fc-waves i:nth-child(1) { height: 10px; animation-delay: 0s; }
+        .fc-waves i:nth-child(2) { height: 20px; animation-delay: .12s; }
+        .fc-waves i:nth-child(3) { height: 26px; animation-delay: .24s; }
+        .fc-waves i:nth-child(4) { height: 18px; animation-delay: .36s; }
+        .fc-waves i:nth-child(5) { height: 11px; animation-delay: .48s; }
+        .fc-waves:not(.on) i { height: 5px !important; opacity: .55; animation: none; }
+        @keyframes fc-wave { 0%,100% { transform: scaleY(.55); } 50% { transform: scaleY(1.12); } }
+        .fc-status { position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; color: #f5f5f4; font-weight: 700; font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+        .fc-nametag { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 7px; background: rgba(0,0,0,.42); color: #fff; border-radius: 999px; padding: 5px 12px 5px 6px; font-size: 12px; font-weight: 700; backdrop-filter: blur(4px); }
+        .fc-nametag img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+        .fc-timer { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,.42); color: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; backdrop-filter: blur(4px); }
+        .fc-timer .rec { color: #4ade80; margin-right: 5px; }
+        .fc-selfview { position: absolute; right: 12px; bottom: 74px; width: 108px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.4); background: #000; border: 2px solid rgba(255,255,255,.75); }
+        .fc-selfview video { width: 100%; display: block; transform: scaleX(-1); }
+        .fc-selfview .lbl { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; color: #fff; background: rgba(0,0,0,.5); text-align: center; padding: 2px 0; }
+        .fc-controls { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+        .fc-controls > * { pointer-events: auto; }
+        .fc-ctrl { width: 46px; height: 46px; border-radius: 50%; border: none; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.35); background: rgba(255,255,255,.92); }
+        .fc-ctrl.off { background: rgba(60,60,60,.85); color: #fff; }
+      `}</style>
+      <div className="fc-stage">
+        <div className="fc-bg" style={{ backgroundImage: `url(${PHOTO}), url(${PHOTO_FALLBACK})` }} />
+        <img
+          className="fc-photo"
+          src={PHOTO}
+          onError={(e) => { if (!e.currentTarget.dataset.fb) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = PHOTO_FALLBACK; } }}
+          alt="Reham, your English coach"
+        />
+        <div className="fc-scrim" />
+        <div className={`fc-glow ${speaking ? 'speaking' : ''}`} />
+        <div className="fc-nametag"><img src="/avatars/brand128.png" alt="" />Reham — your coach</div>
+        <div className="fc-timer"><span className="rec">●</span>{fmt(elapsed)}</div>
+        <div className={`fc-waves ${speaking ? 'on' : ''}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+        <div className="fc-status">{speaking ? 'Reham is speaking…' : 'Reham is listening…'}</div>
         {camOn && (
-          <div style={{ position: 'absolute', right: 12, bottom: 12, width: 120, borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 14px rgba(0,0,0,.35)', background: '#000' }}>
-            <video ref={videoRef} muted playsInline autoPlay style={{ width: '100%', display: 'block', transform: 'scaleX(-1)' }} />
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, fontSize: 10, color: '#fff', background: 'rgba(0,0,0,.45)', textAlign: 'center', padding: '2px 0' }}>You — on your device only</div>
+          <div className="fc-selfview">
+            <video ref={videoRef} muted playsInline autoPlay />
+            <div className="lbl">You — on your device only</div>
           </div>
         )}
-        <button
-          onClick={toggleCam}
-          style={{ position: 'absolute', left: 12, bottom: 12 }}
-          className="btn ghost btn-sm"
-          title="Show or hide your camera. The video stays on your device — nothing is recorded or uploaded."
-        >{camOn ? '📷 Hide my camera' : '📹 Face to face (my camera)'}</button>
+        <div className="fc-controls">
+          <button className={`fc-ctrl ${camOn ? '' : 'off'}`} onClick={toggleCam} title="Show or hide your camera. The video stays on your device — nothing is recorded or uploaded.">{camOn ? '📹' : '📷'}</button>
+        </div>
       </div>
       {camErr && <div className="notice" style={{ marginTop: 8 }}>{camErr}</div>}
-      <p className="small" style={{ marginTop: 6 }}>Face to face: Reham talks with you like a video call. Your camera picture never leaves your phone — it is not recorded or uploaded.</p>
+      <p className="small" style={{ marginTop: 6 }}>Face to face: Reham talks with you like a warm video call. Your camera picture never leaves your phone — it is not recorded or uploaded.</p>
+      {children}
     </div>
   );
 }

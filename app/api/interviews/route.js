@@ -57,11 +57,17 @@ export async function POST(req) {
       const skipped = scored.filter((a) => !(a.answer || '').trim()).length;
       const fillers = scored.reduce((n, a) => n + ((a.answer || '').toLowerCase().match(/\b(um+|uh+|er+|hmm+)\b/g) || []).length, 0);
       const avgWords = words.length ? words.reduce((x, y) => x + y, 0) / words.length : 0;
-      let c = 100;
-      c -= Math.min(60, Math.max(0, (22 - avgWords) * 4)); // thin answers shake confidence
-      c -= skipped * 25; // an unanswered question is the biggest tell
-      c -= Math.min(20, fillers * 3); // hesitation fillers
-      skills.confidence = Math.max(0, Math.round(c));
+      let delivery = 100;
+      delivery -= Math.min(60, Math.max(0, (22 - avgWords) * 4)); // thin answers shake confidence
+      delivery -= skipped * 25; // an unanswered question is the biggest tell
+      delivery -= Math.min(20, fillers * 3); // hesitation fillers
+      // Blend with content quality so confidence never reads high next
+      // to low answer scores: 40% delivery, 60% how the answers scored.
+      const contentScores = ['fluency', 'grammar', 'vocabulary', 'pronunciation']
+        .map((k) => skills[k])
+        .filter((v) => typeof v === 'number');
+      const content = contentScores.length ? contentScores.reduce((x, y) => x + y, 0) / contentScores.length : delivery;
+      skills.confidence = Math.min(95, Math.max(0, Math.round(delivery * 0.4 + content * 0.6)));
     }
     const tips = [
       'Open with a confident summary of who you are and what you bring.',
