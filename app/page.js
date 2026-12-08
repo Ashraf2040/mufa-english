@@ -144,7 +144,7 @@ function AuthScreen({ onAuthed, storageError, lite3D }) {
         )}
         <div className="card">
           <h3>What&apos;s inside</h3>
-          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Pronunciation Level-Up<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Ms. Carter<br />• Certificates at 70%+ per level (30 of 43 lessons), printable reports</p>
+          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Pronunciation Level-Up<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Reham<br />• Certificates at 70%+ per level (30 of 43 lessons), printable reports</p>
         </div>
       </div>
     </div>
@@ -460,7 +460,7 @@ function HomeTab({ user, progress, goTab, lite3D }) {
       </div>
       <div className="card" style={{ borderColor: '#f59e0b' }}>
         <h2>🎓 Interview Practice</h2>
-        <p className="muted">Teacher interview at an international school — with Ms. Carter, the HR interviewer. Pick a subject, answer 11 questions by voice or typing, get scores and a printable report.</p>
+        <p className="muted">Teacher interview at an international school — with Reham, the HR interviewer. Pick a subject, answer 11 questions by voice or typing, get scores and a printable report.</p>
         <button className="btn coral block" onClick={() => goTab('interview')}>Start your interview →</button>
       </div>
       <div className="card">
