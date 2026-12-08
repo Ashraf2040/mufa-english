@@ -18,7 +18,9 @@ const checksBlock = (p) => {
   const ck = (p && p.checks) || {};
   const g = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; };
   const ph = g('phonics:'), gr = g('grammar:'), wp = g('pattern:');
-  return `<h2>Sounds and grammar quick checks</h2><table><tr><th>Area</th><th>Checked</th><th>Average (best scores)</th></tr><tr><td>English sounds (Phonics)</td><td>${ph.n} of 44</td><td>${ph.avg === null ? '-' : ph.avg + '%'}</td></tr><tr><td>Word patterns (CVC, magic e, vowel teams...)</td><td>${wp.n}</td><td>${wp.avg === null ? '-' : wp.avg + '%'}</td></tr><tr><td>Grammar rules</td><td>${gr.n}</td><td>${gr.avg === null ? '-' : gr.avg + '%'}</td></tr></table>`;
+  const pl = p && p.placement;
+  const plRow = pl ? `<tr><td>Placement test (${new Date(pl.at).toLocaleDateString('en-GB')})</td><td>${pl.correct} of ${pl.n}</td><td>Level ${pl.level}</td></tr>` : `<tr><td>Placement test</td><td>-</td><td>Not taken</td></tr>`;
+  return `<h2>Level placement and quick checks</h2><table><tr><th>Area</th><th>Checked</th><th>Average (best scores) / result</th></tr>${plRow}<tr><td>English sounds (Phonics)</td><td>${ph.n} of 44</td><td>${ph.avg === null ? '-' : ph.avg + '%'}</td></tr><tr><td>Word patterns (CVC, magic e, vowel teams...)</td><td>${wp.n}</td><td>${wp.avg === null ? '-' : wp.avg + '%'}</td></tr><tr><td>Grammar rules</td><td>${gr.n}</td><td>${gr.avg === null ? '-' : gr.avg + '%'}</td></tr></table>`;
 };
 const bar = (v) => `<div class="bar"><i style="width:${v ?? 0}%"></i></div>`;
 const CSS = `*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1e293b;margin:0;background:#eef7f5}

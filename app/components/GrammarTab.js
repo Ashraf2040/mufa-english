@@ -9,7 +9,7 @@ const box = (bg, title, body) => (<div style={{ marginTop: 6, background: bg, bo
 
 export default function GrammarTab({ progress, refresh }) {
   const checks = (progress && progress.checks) || {};
-  const [lv, setLv] = useState('A1');
+  const [lv, setLv] = useState(progress?.placement?.level || 'A1');
   const [open, setOpen] = useState(null);
   const rules = rulesFor(lv);
   const done = rules.filter((r) => typeof checks['grammar:' + r.id] === 'number').length;
