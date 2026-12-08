@@ -47,8 +47,8 @@ const TABS = [
   { id: 'coach', label: 'Coach', ico: '💬' },
   { id: 'live', label: 'Live', ico: '🎙️' },
   { id: 'groups', label: 'Groups', ico: '👥' },
-  { id: 'progress', label: 'Progress', ico: '📈' },
-  { id: 'interview', label: 'Mock', ico: '🎓' },
+  { id: 'progress', label: 'Stats', ico: '📈' },
+  { id: 'interview', label: 'Interview', ico: '🎓' },
   { id: 'phonics', label: 'Sounds', ico: '🔤' },
   { id: 'grammar', label: 'Grammar', ico: '📘' },
 ];
