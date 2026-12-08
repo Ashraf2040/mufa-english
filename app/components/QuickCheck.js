@@ -20,7 +20,7 @@ export default function QuickCheck({ kind, id, title, quiz, best, onSaved }) {
   };
   const reset = () => { setAns(quiz.map(() => -1)); setRes(null); };
   return (
-    <div style={{ marginTop: 12, border: '2px solid #14b8a6', borderRadius: 16, padding: 12, background: '#f0fdfa' }}>
+    <div style={{ marginTop: 12, border: '2px solid #14b8a6', borderRadius: 16, padding: 12, background: 'var(--tint)' }}>
       <h3 style={{ margin: '0 0 6px' }}>✏️ Quick check {typeof best === 'number' && <span className="muted" style={{ fontWeight: 600, fontSize: 13 }}>· best {best}%</span>}</h3>
       {quiz.map((q, qi) => (
         <div key={qi} style={{ marginBottom: 10 }}>
@@ -29,7 +29,7 @@ export default function QuickCheck({ kind, id, title, quiz, best, onSaved }) {
             const picked = ans[qi] === oi;
             const right = done && oi === q.answer; const wrong = done && picked && oi !== q.answer;
             return (
-              <button key={oi} disabled={done} onClick={() => setAns(ans.map((a, i) => (i === qi ? oi : a)))} className={'quiz-opt' + (right ? ' right' : '') + (wrong ? ' wrong' : '') + (picked && !done ? ' sel' : '')} style={{ display: 'block', width: '100%', textAlign: 'left', margin: '4px 0', padding: '8px 10px', borderRadius: 10, border: '2px solid ' + (picked && !done ? '#0f766e' : '#cbd5e1'), background: right ? '#dcfce7' : wrong ? '#fee2e2' : '#fff', fontSize: 14 }}>{o}</button>
+              <button key={oi} disabled={done} onClick={() => setAns(ans.map((a, i) => (i === qi ? oi : a)))} className={'quiz-opt' + (right ? ' right' : '') + (wrong ? ' wrong' : '') + (picked && !done ? ' sel' : '')} style={{ display: 'block', width: '100%', textAlign: 'left', margin: '4px 0', padding: '8px 10px', borderRadius: 10, border: '2px solid ' + (picked && !done ? 'var(--accent)' : 'var(--tealline)'), background: right ? 'var(--okbg)' : wrong ? 'var(--badbg)' : 'var(--card)', fontSize: 14 }}>{o}</button>
             );
           })}
         </div>
