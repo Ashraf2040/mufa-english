@@ -926,7 +926,43 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   );
 }
 
-function GroupsTab({ user, groups, refresh }) {
+function TeamPanel({ group, onReport }) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  async function load() {
+    setOpen(true);
+    try { setData(await api(`/api/groups/${group.id}/team`)); setErr(''); } catch (e) { setErr(humanError(e.message)); }
+  }
+  return (
+    <div style={{ margin: '8px 0' }}>
+      {!open ? <button className="btn soft btn-sm" onClick={load}>📊 Team progress (manager)</button> : (
+        <div className="notice">
+          <b>Team progress — {group.name}</b>
+          {err && <div className="error">{err}</div>}
+          {data && (
+            <>
+              <p className="small">{data.summary.members} members • {data.summary.active} started ({data.summary.completionRate}%) • team average {data.summary.avgScore ?? '—'}</p>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', fontSize: 12.5, borderCollapse: 'collapse' }}>
+                  <thead><tr style={{ textAlign: 'left' }}><th>Name</th><th>Lessons</th><th>Avg</th><th>XP</th><th>Cert</th></tr></thead>
+                  <tbody>{data.rows.map((r, i) => <tr key={i}><td>{r.name}</td><td>{r.lessonsDone}</td><td>{r.avgScore ?? '—'}</td><td>{r.xp}</td><td>{r.certificates || '—'}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/api/groups/${group.id}/team?format=csv`}>⬇ Excel (CSV)</a>
+                <button className="btn btn-sm ghost" onClick={() => onReport({ title: `Team Progress — ${group.name}`, score: data.summary.avgScore ?? 0, rows: [['Members', data.summary.members], ['Started', `${data.summary.active} (${data.summary.completionRate}%)`], ['Team average', data.summary.avgScore ?? '—'], ...data.rows.map((r) => [r.name, `${r.lessonsDone} lessons • avg ${r.avgScore ?? '—'} • ${r.xp} XP${r.certificates ? ' • cert ' + r.certificates : ''}`])], strengths: ['Progress is shown only to the team manager.'], improvements: [], tips: [] })}>📄 PDF report</button>
+              </div>
+              <p className="small">Members are told that the team manager can see their lessons, scores and XP (never their chats).</p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GroupsTab({ user, groups, refresh, onReport }) {
   const [name, setName] = useState('');
   const [level, setLevel] = useState('B1');
   const [sel, setSel] = useState(null);
@@ -995,6 +1031,7 @@ function GroupsTab({ user, groups, refresh }) {
         <div key={g.id} className="card">
           <h3>{g.name} <span className="pill">{g.level}</span> <span className="pill">🔒 Private</span></h3>
           <p className="small">{g.members.length} member{g.members.length === 1 ? '' : 's'} • {g.messages.length} messages • {g.videos.length} videos</p>
+          {g.creatorId === user.id && <TeamPanel group={g} onReport={onReport} />}
           {g.inviteCode && <p className="small">🔑 <b>Invite code:</b> <b>{g.inviteCode}</b> — share it only with people you trust. New members need this code, or your approval below.</p>}
           {g.creatorId === user.id && (g.pending || []).length > 0 && (
             <div className="notice">
@@ -1060,7 +1097,7 @@ function GroupsTab({ user, groups, refresh }) {
       {groups.length === 0 && <p className="muted center">No groups yet — create the first one above!</p>}
       <div className="card">
         <h2>🔍 Discover groups</h2>
-        <p className="muted">Groups are private — you can see a group&apos;s <b>name only</b> here. Join with its invite code, or send a request to the creator for approval.</p>
+        <p className="muted">Groups are private — you can see a group&apos;s <b>name only</b> here. Join with its invite code, or send a request to the creator for approval. <b>Note:</b> the group creator (team manager) can see your lessons, scores and XP — never your chats.</p>
         {joinNote && <div className="notice">{joinNote}</div>}
         {discover.length === 0 && <p className="muted">No other groups to discover right now.</p>}
         {discover.map((g) => (
@@ -1371,7 +1408,7 @@ export default function Home() {
         {tab === 'learn' && <LearnTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
         {tab === 'coach' && <CoachTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
-        {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} />}
+        {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} onReport={setReport} />}
         {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
       </div>
