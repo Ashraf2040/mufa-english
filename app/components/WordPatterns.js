@@ -4,11 +4,12 @@ import { PATTERNS, SYLLABLES, VOWELS } from '../data/wordPatterns';
 import { getQuiz } from '../data/quickChecks';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
+import SpeakPractice from './SpeakPractice';
 
 const hear = (words) => { unlockSpeech(); speak(words.join('. ... ') + '.'); };
 const chip = { background: '#e6fffb', border: '1px solid #99e6dc', borderRadius: 999, padding: '6px 14px', fontWeight: 700 };
 
-export default function WordPatterns({ checks, refresh }) {
+export default function WordPatterns({ checks, refresh, speakBest = {} }) {
   const [sel, setSel] = useState(null);
   const best = (k) => checks[k];
   if (sel) {
@@ -53,6 +54,7 @@ export default function WordPatterns({ checks, refresh }) {
               <div className="notice" style={{ marginTop: 12 }}><b>Remember:</b> {p.tip}</div>
             </>
           )}
+          {!isV && <SpeakPractice key={'sp' + sel} kind="pattern" id={p.id} title={p.name} words={p.words} tip={p.tip} best={(() => { const v = p.words.map((w) => speakBest['pattern:' + p.id + ':' + w]).filter((x) => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; })()} refresh={refresh} />}
           <QuickCheck key={sel} kind={isV ? 'vowels' : 'pattern'} id={id} title={isV ? 'How vowels are pronounced' : p.name} quiz={getQuiz(isV ? 'vowels' : 'pattern', id)} best={best((isV ? 'vowels:' : 'pattern:') + id)} onSaved={() => refresh && refresh()} />
         </div>
       </div>

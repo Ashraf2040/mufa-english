@@ -5,6 +5,9 @@ import { assessAnswer, scorePronunciation } from '../../lib/assess';
 import { PRON_STAGES } from '../../data/content';
 import { getQuiz } from '../../data/quickChecks';
 import { scorePlacement } from '../../data/placement';
+import { scoreHeard } from '../../lib/speakScore';
+import { SOUNDS } from '../../data/phonics44';
+import { PATTERNS } from '../../data/wordPatterns';
 import { checkScoringRate } from '../../lib/ratelimit';
 export const dynamic = 'force-dynamic';
 export async function GET() {
@@ -23,7 +26,7 @@ export async function POST(req) {
     if (!lim.allowed) return Response.json({ error: 'too_many_attempts', message: 'Too many scores in a short time — please slow down and try again in a minute.' }, { status: 429 });
     const body = await req.json();
     const { type, level, skill, score, detail } = body || {};
-    if (!['lesson', 'pron', 'live', 'interview', 'coach', 'check', 'placement'].includes(type)) return Response.json({ error: 'invalid_type' }, { status: 400 });
+    if (!['lesson', 'pron', 'live', 'interview', 'coach', 'check', 'placement', 'speak'].includes(type)) return Response.json({ error: 'invalid_type' }, { status: 400 });
 
     // Scores are NEVER trusted from the client. Each type is re-scored
     // server-side from the raw answers, so a wrong answer can never
@@ -52,6 +55,16 @@ export async function POST(req) {
       s = Math.round((correct / quiz.length) * 100);
       xp = correct * 3;
       serverDetail = { kind, id, title: String(detail?.title || '').slice(0, 80), correct, total: quiz.length };
+    } else if (type === 'speak') {
+      // Say-it practice: the target word must belong to that sound or pattern; the score is recomputed from what the browser heard.
+      const kind = String(detail?.kind || ''); const id = String(detail?.id || ''); const word = String(detail?.word || '');
+      const list = kind === 'phonics' ? SOUNDS.find((x) => x.sym === id)?.words : kind === 'pattern' ? PATTERNS.find((x) => x.id === id)?.words : null;
+      if (!list || !list.includes(word)) return Response.json({ error: 'invalid_word' }, { status: 400 });
+      const heard = Array.isArray(detail?.heard) ? detail.heard.slice(0, 5).map((x) => String(x).slice(0, 80)) : [];
+      if (!heard.length) return Response.json({ error: 'no_speech', message: 'No speech was heard.' }, { status: 400 });
+      const r = scoreHeard(word, heard);
+      s = r.score; xp = s >= 90 ? 3 : s >= 50 ? 1 : 0;
+      serverDetail = { kind, id, word, heard: r.heard, title: String(detail?.title || '').slice(0, 80), score: s };
     } else if (type === 'placement') {
       const ans = Array.isArray(detail?.answers) ? detail.answers.slice(0, 40).map((a) => ({ id: String(a?.id || ''), a: Number(a?.a) })) : [];
       const r = scorePlacement(ans);
@@ -104,6 +117,11 @@ export async function POST(req) {
       const p = ensureProgress(db, auth.user.id);
       if (type === 'lesson' && level && skill) p.lessons[`${level}:${skill}:${detail?.lessonId || ''}`] = s;
       if (type === 'placement') { const first = !p.placement; if (!first) xp = 0; p.placement = { level: serverDetail.level, at: new Date().toISOString(), skills: serverDetail.skills, skillLevels: serverDetail.skillLevels, n: serverDetail.n, correct: serverDetail.correct, capped: !!serverDetail.capped, history: [...((p.placement && p.placement.history) || []), { level: serverDetail.level, at: new Date().toISOString() }].slice(-10) }; }
+      if (type === 'speak') {
+        p.speak = p.speak || {}; const key = `${serverDetail.kind}:${serverDetail.id}:${serverDetail.word}`;
+        const prev = typeof p.speak[key] === 'number' ? p.speak[key] : -1;
+        xp = s > prev ? xp : 0; p.speak[key] = Math.max(prev, s); serverDetail.best = p.speak[key];
+      }
       if (type === 'check') {
         p.checks = p.checks || {};
         const key = `${serverDetail.kind}:${serverDetail.id}`;
@@ -115,7 +133,7 @@ export async function POST(req) {
       if (type === 'pron' && detail?.stage) p.pronStages[String(detail.stage)] = Math.max(p.pronStages[String(detail.stage)] || 0, s);
       awardXp(p, xp, { type, level: level || null, skill: skill || null, score: s, detail: serverDetail || null });
       const cert = level ? maybeUnlockCertificate(p, level) : null;
-      return { progress: p, certificate: cert, score: s, xp, levelStats: level ? levelStats(p, level) : null };
+      return { progress: p, certificate: cert, score: s, best: type === 'speak' ? serverDetail.best : undefined, xp, levelStats: level ? levelStats(p, level) : null };
     });
     return Response.json(result);
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }

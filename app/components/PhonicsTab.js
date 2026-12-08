@@ -4,12 +4,14 @@ import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
+import SpeakPractice from './SpeakPractice';
 import WordPatterns from './WordPatterns';
 import { phonicsQuiz } from '../data/quickChecks';
 
 const KIND = { own: 'Video for this sound', pair: 'Video that compares this sound with another', set: 'Video that covers this sound in a group' };
 
 export default function PhonicsTab({ progress, refresh }) {
+  const spAvg = (pre, words) => { const v = words.map((w) => progress?.speak?.[pre + w]).filter((x) => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; };
   const checks = (progress && progress.checks) || {};
   const [sel, setSel] = useState(null);
   const [filter, setFilter] = useState('all');
@@ -56,6 +58,7 @@ export default function PhonicsTab({ progress, refresh }) {
           <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>
           <a className="btn coral block" style={{ textDecoration: 'none', textAlign: 'center' }} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer">▶ {v.label}</a>
           <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{cur.video ? KIND[v.kind] : 'Full course'}. Opens YouTube (free).</div>
+          <SpeakPractice key={'sp' + cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />
           <QuickCheck key={cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -71,7 +74,7 @@ export default function PhonicsTab({ progress, refresh }) {
       <button className={'btn btn-sm' + (mode === 'patterns' ? '' : ' ghost')} style={{ flex: 1 }} onClick={() => setMode('patterns')}>🧩 Word patterns</button>
     </div>
   );
-  if (mode === 'patterns') return (<div>{modeBar}<WordPatterns checks={checks} refresh={refresh} /></div>);
+  if (mode === 'patterns') return (<div>{modeBar}<WordPatterns checks={checks} refresh={refresh} speakBest={progress?.speak || {}} /></div>);
   return (
     <div>
       {modeBar}
