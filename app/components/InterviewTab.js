@@ -447,7 +447,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       <div className="card center">
         <div style={{ fontSize: 44 }}>🎓</div>
         <h2>Interview complete!</h2>
-        <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'} — {result.subject} • with Ms. Carter • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
+        <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Ms. Carter • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
         <p style={{ fontSize: 34, fontWeight: 900, color: '#0f766e' }}>{result.overall} / 100</p>
         {Object.entries(result.perPhase).map(([k, v]) => (
           <div key={k} className="meter-row"><span className="lbl">{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
