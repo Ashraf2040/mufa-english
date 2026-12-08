@@ -3,6 +3,7 @@ import { mutateDb, ensureProgress, awardXp, maybeUnlockCertificate, levelStats }
 import { LESSONS } from '../../data/content';
 import { assessAnswer, scorePronunciation } from '../../lib/assess';
 import { PRON_STAGES } from '../../data/content';
+import { getQuiz } from '../../data/quickChecks';
 import { checkScoringRate } from '../../lib/ratelimit';
 export const dynamic = 'force-dynamic';
 export async function GET() {
@@ -21,7 +22,7 @@ export async function POST(req) {
     if (!lim.allowed) return Response.json({ error: 'too_many_attempts', message: 'Too many scores in a short time — please slow down and try again in a minute.' }, { status: 429 });
     const body = await req.json();
     const { type, level, skill, score, detail } = body || {};
-    if (!['lesson', 'pron', 'live', 'interview', 'coach'].includes(type)) return Response.json({ error: 'invalid_type' }, { status: 400 });
+    if (!['lesson', 'pron', 'live', 'interview', 'coach', 'check'].includes(type)) return Response.json({ error: 'invalid_type' }, { status: 400 });
 
     // Scores are NEVER trusted from the client. Each type is re-scored
     // server-side from the raw answers, so a wrong answer can never
@@ -40,6 +41,16 @@ export async function POST(req) {
       s = Math.round((correct / lesson.questions.length) * 100);
       xp = correct * 10; // 10 XP per correct answer, nothing for wrong ones
       serverDetail = { ...detail, correct, total: lesson.questions.length };
+    } else if (type === 'check') {
+      // Quick checks (Phonics sounds, Grammar rules): re-scored on the server from the same question builder.
+      const kind = String(detail?.kind || ''); const id = String(detail?.id || '');
+      const quiz = getQuiz(kind, id);
+      const answers = detail?.answers;
+      if (!quiz || !Array.isArray(answers) || answers.length !== quiz.length) return Response.json({ error: 'invalid_check' }, { status: 400 });
+      const correct = answers.filter((a, i) => a === quiz[i].answer).length;
+      s = Math.round((correct / quiz.length) * 100);
+      xp = correct * 3;
+      serverDetail = { kind, id, title: String(detail?.title || '').slice(0, 80), correct, total: quiz.length };
     } else if (type === 'coach') {
       // Re-score the typed/spoken answer server-side (content only for
       // typed answers; pronunciation only for real speech).
@@ -84,6 +95,14 @@ export async function POST(req) {
     const result = await mutateDb(async (db) => {
       const p = ensureProgress(db, auth.user.id);
       if (type === 'lesson' && level && skill) p.lessons[`${level}:${skill}:${detail?.lessonId || ''}`] = s;
+      if (type === 'check') {
+        p.checks = p.checks || {};
+        const key = `${serverDetail.kind}:${serverDetail.id}`;
+        const prev = p.checks[key];
+        const best = Math.max(typeof prev === 'number' ? prev : -1, s);
+        xp = s > (typeof prev === 'number' ? prev : -1) ? xp : 0; // XP only when you beat your best, so repeats cannot farm points
+        p.checks[key] = best;
+      }
       if (type === 'pron' && detail?.stage) p.pronStages[String(detail.stage)] = Math.max(p.pronStages[String(detail.stage)] || 0, s);
       awardXp(p, xp, { type, level: level || null, skill: skill || null, score: s, detail: serverDetail || null });
       const cert = level ? maybeUnlockCertificate(p, level) : null;

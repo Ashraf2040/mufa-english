@@ -1208,6 +1208,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
           <div className="stat"><b>{progress?.streak || 0} 🔥</b><span>Day streak</span></div>
           <div className="stat"><b>{certs.length}</b><span>Certificates</span></div>
         </div>
+        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Quick checks</b><br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}</div>); })()}
         <h3>Per-level progress</h3>
         {LEVELS.map((lv) => {
           const comp = levelCompletion(progress, lv);
@@ -1415,7 +1416,7 @@ export default function Home() {
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
         {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} onReport={setReport} />}
         {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
-        {tab === 'phonics' && <PhonicsTab />}
+        {tab === 'phonics' && <PhonicsTab progress={progress} refresh={refresh} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
       </div>
       <nav className="bottomnav">
