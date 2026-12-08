@@ -2,11 +2,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { LEVELS, LEVEL_INFO, SKILLS, LESSONS, lessonsFor, PHONICS, SITUATIONS, CONVERSATIONS, COACH_QUESTIONS, PRON_STAGES, LIVE_TALKS, INTERVIEW_SUBJECTS, LIVE_TOPICS } from './data/content';
+import { INTERVIEW_TYPES, INTERVIEW_DIFFICULTIES } from './data/interviews';
 import { BADGES, earnedBadges, weeklyGoal } from './lib/tokens';
 import { miaReplyFor } from './lib/mia';
 import { firstName, displaySpeaker } from './lib/personalize';
 import { cleanText } from './lib/safety';
 import RealCallRoom, { CreateRoomCard } from './components/RealCallRoom';
+import FaceCall from './components/FaceCall';
 import { MiaAvatar, InterviewScene, useIsSpeaking } from './components/Avatar';
 import { Report } from './components/Report';
 const Mia3D = dynamic(() => import('./components/Mia3D'), { ssr: false, loading: () => <MiaAvatar size={84} /> });
@@ -609,6 +611,13 @@ function RehamHostTile() {
   );
 }
 
+// Face-to-face stage bound to Reham's live voice signal: she shows
+// "explaining" while she speaks and "listening" otherwise.
+function FaceCallWithSignal({ speaking, lite }) {
+  const rehamSpeaking = useIsSpeaking();
+  return <FaceCall speaking={rehamSpeaking || speaking} lite={lite} />;
+}
+
 function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const first = firstName(user);
   const [talk, setTalk] = useState(null);
@@ -841,14 +850,18 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
         {inCall && (
           <div>
             <p className="muted">Topic: <b>{topic}</b>{group ? ` • Group: ${group.name}` : ''}</p>
-            {lite3D ? callTiles : (
-              <MeetingRoom3D
-                members={(group?.members || []).slice(0, 3).map((m, i) => `Member ${i + 1}`)}
-                activeSpeaker={speaking ? 'you' : 'mia'}
-                topic={topic}
-                lite={lite3D}
-                fallback={callTiles}
-              />
+            {group ? (
+              lite3D ? callTiles : (
+                <MeetingRoom3D
+                  members={(group?.members || []).slice(0, 3).map((m, i) => `Member ${i + 1}`)}
+                  activeSpeaker={speaking ? 'you' : 'mia'}
+                  topic={topic}
+                  lite={lite3D}
+                  fallback={callTiles}
+                />
+              )
+            ) : (
+              <FaceCallWithSignal speaking={speaking} lite={lite3D} />
             )}
             <div className="center" style={{ margin: '16px 0' }}>
               <button className={`speak-btn ${speaking ? 'on' : ''}`} disabled={!micOn} onClick={speakInCall}>
@@ -1193,7 +1206,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
         {interviews.length === 0 && <p className="muted">No interviews yet.</p>}
         {interviews.map((iv) => (
           <div key={iv.id} className="lesson-row">
-            <div><b>{iv.subject}</b><div className="small">{new Date(iv.at).toLocaleDateString()}</div></div>
+            <div><b>{iv.subject}</b><div className="small">{new Date(iv.at).toLocaleDateString()}{iv.type ? ` · ${INTERVIEW_TYPES[iv.type]?.label || iv.type}` : ''}{iv.difficulty && iv.difficulty !== 'standard' ? ` · ${INTERVIEW_DIFFICULTIES[iv.difficulty]?.label || iv.difficulty}` : ''}</div></div>
             <span className="score">{iv.overall}/100</span>
           </div>
         ))}
