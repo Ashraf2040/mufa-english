@@ -66,12 +66,12 @@ export async function POST(req) {
       s = r.score; xp = s >= 90 ? 3 : s >= 50 ? 1 : 0;
       serverDetail = { kind, id, word, heard: r.heard, title: String(detail?.title || '').slice(0, 80), score: s };
     } else if (type === 'placement') {
-      const ans = Array.isArray(detail?.answers) ? detail.answers.slice(0, 40).map((a) => ({ id: String(a?.id || ''), a: Number(a?.a) })) : [];
+      const ans = Array.isArray(detail?.answers) ? detail.answers.slice(0, 40).map((a) => ({ id: String(a?.id || ''), a: Number(a?.a), heard: Array.isArray(a?.heard) ? a.heard.slice(0, 5).map((x) => String(x).slice(0, 120)) : [] })) : [];
       const r = scorePlacement(ans);
       if (r.n < 8) return Response.json({ error: 'too_few', message: 'Answer at least 8 questions so I can place you.' }, { status: 400 });
       s = Math.round((r.correct / r.n) * 100);
       xp = 20;
-      serverDetail = { level: r.level, n: r.n, correct: r.correct, skills: r.skills, skillLevels: r.skillLevels, capped: r.capped };
+      serverDetail = { level: r.level, n: r.n, correct: r.correct, skills: r.skills, skillLevels: r.skillLevels, capped: r.capped, speakingTested: r.speakingTested };
     } else if (type === 'coach') {
       // Re-score the typed/spoken answer server-side (content only for
       // typed answers; pronunciation only for real speech).
@@ -116,7 +116,7 @@ export async function POST(req) {
     const result = await mutateDb(async (db) => {
       const p = ensureProgress(db, auth.user.id);
       if (type === 'lesson' && level && skill) p.lessons[`${level}:${skill}:${detail?.lessonId || ''}`] = s;
-      if (type === 'placement') { const first = !p.placement; if (!first) xp = 0; p.placement = { level: serverDetail.level, at: new Date().toISOString(), skills: serverDetail.skills, skillLevels: serverDetail.skillLevels, n: serverDetail.n, correct: serverDetail.correct, capped: !!serverDetail.capped, history: [...((p.placement && p.placement.history) || []), { level: serverDetail.level, at: new Date().toISOString() }].slice(-10) }; }
+      if (type === 'placement') { const first = !p.placement; if (!first) xp = 0; p.placement = { level: serverDetail.level, at: new Date().toISOString(), skills: serverDetail.skills, skillLevels: serverDetail.skillLevels, n: serverDetail.n, correct: serverDetail.correct, capped: !!serverDetail.capped, speakingTested: !!serverDetail.speakingTested, history: [...((p.placement && p.placement.history) || []), { level: serverDetail.level, at: new Date().toISOString() }].slice(-10) }; }
       if (type === 'speak') {
         p.speak = p.speak || {}; const key = `${serverDetail.kind}:${serverDetail.id}:${serverDetail.word}`;
         const prev = typeof p.speak[key] === 'number' ? p.speak[key] : -1;

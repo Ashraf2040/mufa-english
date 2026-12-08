@@ -1,8 +1,10 @@
 // Original placement questions. P(level, skill, text, question, options, answerIndex)
-// skill: G grammar, V vocabulary, R reading (text shown), L listening (text is read aloud, hidden)
+// skill: G grammar, V vocabulary, R reading (text shown), L listening (text is read aloud, hidden), S speaking (text is the target to say; scored from what the browser heard)
+import { scoreHeard } from '../lib/speakScore';
 const P = (lv, sk, text, q, o, a) => ({ lv, sk, text, q, o, a });
 export const PLEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
-export const SKILL_NAME = { G: 'Grammar', V: 'Vocabulary', R: 'Reading', L: 'Listening' };
+export const SKILL_NAME = { G: 'Grammar', V: 'Vocabulary', R: 'Reading', L: 'Listening', S: 'Speaking' };
+export const SPEAK_PASS = 75;
 const RAW = [
   P('A1', 'G', '', 'My sister ___ a nurse.', ['am', 'is', 'are', 'be'], 1),
   P('A1', 'G', '', 'We ___ from Jeddah.', ['is', 'am', 'are', 'be'], 2),
@@ -44,23 +46,34 @@ const RAW = [
   P('C1', 'R', 'Scarcely had the findings been published when several researchers questioned the sampling method. The authors, unperturbed, noted that the limitation had been acknowledged in the paper itself.', 'How did the authors react?', ['They withdrew the paper', 'They said the limitation was already acknowledged', 'They changed the sampling method', 'They accepted the criticism fully'], 1),
   P('C1', 'L', 'It would be naive to assume that the policy will pass unopposed. Having said that, its backers have done their homework, and few expect it to fail outright.', 'What is the speaker\'s view?', ['It will pass without any opposition', 'It will meet opposition but probably succeed', 'It will probably fail', 'It has too little support to continue'], 1),
   P('C1', 'L', 'Rather than dismissing the critics, she took their objections on board, which, paradoxically, strengthened her position.', 'What did she do?', ['Ignored the critics and stayed firm', 'Took the objections seriously and became stronger', 'Gave in to the critics and lost support', 'Answered the critics angrily'], 1),
+  P('A1', 'S', 'hello', 'Say this word.', [], 0),
+  P('A1', 'S', 'My name is Sara.', 'Say this sentence.', [], 0),
+  P('A2', 'S', 'Where is the station?', 'Say this sentence.', [], 0),
+  P('A2', 'S', 'I usually drink coffee in the morning.', 'Say this sentence.', [], 0),
+  P('B1', 'S', 'I have lived in this city for five years.', 'Say this sentence.', [], 0),
+  P('B1', 'S', 'Could you repeat that more slowly, please?', 'Say this sentence.', [], 0),
+  P('B2', 'S', 'Although it was raining, we decided to go out.', 'Say this sentence.', [], 0),
+  P('B2', 'S', 'The negotiations have been postponed until next month.', 'Say this sentence.', [], 0),
+  P('C1', 'S', 'Nevertheless, the results were inconclusive.', 'Say this sentence.', [], 0),
+  P('C1', 'S', 'The committee reached a unanimous decision despite considerable pressure.', 'Say this sentence.', [], 0),
 ];
 export const PLACEMENT = RAW.map((x, i) => ({ id: 'p' + i, ...x }));
 export const publicItem = (it) => ({ id: it.id, lv: it.lv, sk: it.sk, text: it.text, q: it.q, o: it.o });
 export const byId = (id) => PLACEMENT.find((x) => x.id === id);
-export const MAX_Q = 24;
-const ORDER = ['G', 'V', 'R', 'L'];
-export const START_PTRS = { G: 2, V: 2, R: 2, L: 2 };
+export const ORDER4 = ['G', 'V', 'R', 'L'];
+export const ORDER5 = ['G', 'V', 'R', 'L', 'S'];
+export const START_PTRS = { G: 2, V: 2, R: 2, L: 2, S: 2 };
+export const maxQ = (order) => order.length * 5;
 // Each skill has its own difficulty pointer, so easy listening or reading streaks cannot lift grammar questions.
-export function nextQuestion(asked, ptrs) {
-  const sk = ORDER[asked.length % 4];
+export function nextQuestion(asked, ptrs, order = ORDER4) {
+  const sk = order[asked.length % order.length];
   const used = new Set(asked.map((x) => x.id));
   const base = ptrs[sk];
   for (let d = 0; d < 5; d++) for (const j of d ? [base + d, base - d] : [base]) {
     if (j < 0 || j > 4) continue;
     const p = PLACEMENT.find((x) => x.sk === sk && x.lv === PLEVELS[j] && !used.has(x.id)); if (p) return p;
   }
-  return PLACEMENT.find((x) => !used.has(x.id)) || null;
+  return PLACEMENT.find((x) => order.includes(x.sk) && !used.has(x.id)) || null;
 }
 // Staircase per skill: two right in a row at the same level moves up, two wrong moves down.
 export function nextPtrs(ptrs, history, sk) {
@@ -69,27 +82,31 @@ export function nextPtrs(ptrs, history, sk) {
   if (h.length === 2 && h.every((x) => x.lvIdx === cur)) { if (h.every((x) => x.ok)) n = Math.min(4, cur + 1); else if (h.every((x) => !x.ok)) n = Math.max(0, cur - 1); }
   return { ...ptrs, [sk]: n };
 }
+export const isRight = (it, a) => (it.sk === 'S' ? scoreHeard(it.text, a?.heard || []).score >= SPEAK_PASS : a?.a === it.a);
 // Score from the raw answers. Each skill gets a level (highest level where at least half of its questions were right).
-// The overall level is a weighted mix (grammar counts most) and may not be more than one level above grammar.
+// The overall level is the equal-weight average of the skills that were tested (speaking only if it was tested), rounded down.
 export function scorePlacement(answers) {
   const per = {}; const skills = {}; const sl = {};
   let n = 0; const seen = new Set();
   for (const a of answers) {
     const it = byId(a.id); if (!it || seen.has(a.id)) continue; seen.add(a.id); n++;
-    const ok = a.a === it.a;
+    const ok = isRight(it, a);
     per[it.lv] = per[it.lv] || { t: 0, c: 0 }; per[it.lv].t++; if (ok) per[it.lv].c++;
     skills[it.sk] = skills[it.sk] || { t: 0, c: 0 }; skills[it.sk].t++; if (ok) skills[it.sk].c++;
     sl[it.sk] = sl[it.sk] || {}; sl[it.sk][it.lv] = sl[it.sk][it.lv] || { t: 0, c: 0 }; sl[it.sk][it.lv].t++; if (ok) sl[it.sk][it.lv].c++;
   }
   const idxOf = (k) => { let r = 0; PLEVELS.forEach((lv, i) => { const x = sl[k] && sl[k][lv]; if (x && x.c / x.t >= 0.5) r = i; }); return r; };
-  const si = {}; for (const k of ORDER) si[k] = idxOf(k);
-  // Equal weight: the level is the average of the four skill levels, rounded down (a level must be earned on average).
-  const mix = ORDER.reduce((t, k) => t + si[k], 0) / 4;
+  const tested = ORDER5.filter((k) => skills[k] && skills[k].t > 0);
+  const speakingTested = !!(skills.S && skills.S.t >= 3);
+  const used = ORDER5.filter((k) => k !== 'S' || speakingTested);
+  const si = {}; for (const k of used) si[k] = idxOf(k);
+  // Equal weight: the level is the average of the tested skill levels, rounded down (a level must be earned on average).
+  const mix = used.reduce((t, k) => t + si[k], 0) / used.length;
   const idx = Math.max(0, Math.min(4, Math.floor(mix + 0.001)));
   const allC = Object.values(skills).reduce((q, x) => q + x.c, 0);
-  const spread = Math.max(...ORDER.map((k) => si[k])) - Math.min(...ORDER.map((k) => si[k]));
+  const vals = used.map((k) => si[k]); const spread = Math.max(...vals) - Math.min(...vals);
   const level = PLEVELS[idx];
-  const sk = {}; for (const [k, v] of Object.entries(skills)) sk[SKILL_NAME[k]] = Math.round((v.c / v.t) * 100);
-  const skl = {}; for (const k of ORDER) skl[SKILL_NAME[k]] = PLEVELS[si[k]];
-  return { level, n, correct: allC, skills: sk, skillLevels: skl, per, capped: spread >= 2 };
+  const sk = {}; const skl = {};
+  for (const k of used) { sk[SKILL_NAME[k]] = Math.round((skills[k].c / skills[k].t) * 100); skl[SKILL_NAME[k]] = PLEVELS[si[k]]; }
+  return { level, n, correct: allC, skills: sk, skillLevels: skl, per, capped: spread >= 2, speakingTested };
 }
