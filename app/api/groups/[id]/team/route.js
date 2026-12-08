@@ -21,7 +21,7 @@ export async function GET(req, { params }) {
       const certs = (p.certificates || []).map((c) => c.level);
       const topCert = LEVELS.filter((l) => certs.includes(l)).pop() || '';
       return {
-        name: u?.name || 'Member', email: u?.email || '', lessonsDone: scores.length, avgScore: avg,
+        id: uid, name: u?.name || 'Member', email: u?.email || '', lessonsDone: scores.length, avgScore: avg,
         xp: p.xp || 0, streak: p.streak || 0, certificates: topCert, lastActive: p.lastActive || '',
         isManager: uid === g.creatorId,
       };
