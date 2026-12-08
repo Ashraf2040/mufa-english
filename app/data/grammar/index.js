@@ -1,6 +1,10 @@
 import { A1 } from './a1';
+import { A2 } from './a2';
+import { B1 } from './b1';
+import { B2 } from './b2';
+import { C1 } from './c1';
 import { GVIDEOS } from './videos';
-const LEVELS = { A1 };
+const LEVELS = { A1, A2, B1, B2, C1 };
 export const GLEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
 export const rulesFor = (lv) => (LEVELS[lv] || []).map((r) => ({ ...r, level: lv, video: GVIDEOS[r.id] || null }));
 export const allRules = () => GLEVELS.flatMap(rulesFor);
