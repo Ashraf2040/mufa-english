@@ -23,7 +23,7 @@ export default function PhonicsTab() {
         {zoom && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(8,20,32,.92)', overflow: 'auto' }} onClick={() => setZoom(false)}>
             <div style={{ position: 'sticky', top: 0, left: 0, padding: 10 }}><button className="btn btn-sm">✕ Close</button></div>
-            <div style={{ width: 980, maxWidth: 'none', margin: '0 auto 30px', background: '#f7f9fc', borderRadius: 12, overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: svg.replace(/width="530" height="400"/, 'style="width:980px;height:auto;display:block"') }} />
+            <div style={{ width: 720, maxWidth: 'none', margin: '0 auto 30px', background: '#f7f9fc', borderRadius: 12, overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: svg.replace(/width="530" height="400"/, 'style="width:720px;height:auto;display:block"') }} />
           </div>
         )}
         <button className="btn ghost btn-sm" onClick={() => { stopSpeak(); setSel(null); }}>← All 44 sounds</button>
