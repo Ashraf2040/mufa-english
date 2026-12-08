@@ -1,7 +1,7 @@
 /* MUFA English service worker — offline shell for the app shell and static assets.
    API calls (/api/*) are always network-only so accounts, progress and scores
    always come from the live Vercel backend, never a stale cache. */
-const CACHE = 'mufa-english-v2';
+const CACHE = 'mufa-english-v3';
 const SHELL = ['/', '/offline', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

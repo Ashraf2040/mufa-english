@@ -11,6 +11,17 @@ function ttsError(msg) {
 function miaSpeakingEvent(speaking, text, charIndex) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-mia-speaking', { detail: { speaking, text: text || '', charIndex } }));
 }
+let unlocked = false;
+export function isMuted() { try { return typeof window !== 'undefined' && localStorage.getItem('mufa-muted') === '1'; } catch (e) { return false; } }
+export function setMuted(m) { try { localStorage.setItem('mufa-muted', m ? '1' : '0'); } catch (e) {} if (m) stopSpeak(); }
+// iOS Safari only allows speech after a user gesture: call this from any tap.
+export function unlockSpeech() {
+  if (unlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  unlocked = true;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
+}
+// Reham's chat replies: spoken unless muted (also drives the speaking animation).
+export function sayReham(text) { if (isMuted()) return false; return speak(text); }
 export function speak(text, onEnd) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     ttsError('Audio is not supported in this browser, so I cannot read aloud.');

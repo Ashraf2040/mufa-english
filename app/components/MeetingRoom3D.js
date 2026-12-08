@@ -15,7 +15,6 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { deviceCanDo3D } from './Mia3D';
-import RehamGLB from './RehamGLB';
 
 const SEAT_COLORS = ['#fb7185', '#f59e0b', '#38bdf8'];
 const SKINS = ['#ffdcb0', '#fcd9b8', '#eab892'];
@@ -217,11 +216,14 @@ function RoomScene({ members, activeSpeaker, topic }) {
           pose — no rigged hand gestures, as with Ms. Carter), so the
           procedural Reham (arms resting on the table) is what you see
           if the GLB fails to load. */}
-      <group position={[0, -0.35, -1.35]} scale={1.0}>
-        <group scale={1.25}>
-          <RehamGLB expression={activeSpeaker === 'mia' ? 'explaining' : 'smile'} seated />
-        </group>
-      </group>
+      {/* Reham as her real photo on a warm call tile at her seat — the
+          owner asked for her real picture everywhere, no 3D Reham. */}
+      <Html position={[0, 1.15, -1.35]} center distanceFactor={6} zIndexRange={[10, 0]}>
+        <div style={{ width: 150, borderRadius: 14, overflow: 'hidden', boxShadow: activeSpeaker === 'mia' ? '0 0 0 3px rgba(74,222,128,.9), 0 8px 22px rgba(0,0,0,.3)' : '0 8px 22px rgba(0,0,0,.3)', background: '#fdf8f0', border: '3px solid #ffffff' }}>
+          <img src="/avatars/face512.png" onError={(e) => { if (!e.currentTarget.dataset.fb) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = '/avatars/brand512.png'; } }} alt="Reham, your coach" style={{ width: '100%', display: 'block', objectFit: 'cover' }} />
+          <div style={{ fontSize: 11, fontWeight: 800, textAlign: 'center', padding: '3px 0', color: '#0f172a', background: '#ffffff' }}>Reham — host{activeSpeaker === 'mia' ? ' · speaking' : ''}</div>
+        </div>
+      </Html>
       {/* Reham's chair (behind her, mostly hidden by the table) */}
       <mesh position={[0, 0.28, -1.62]}><boxGeometry args={[0.55, 0.08, 0.5]} /><meshStandardMaterial color="#e2e8f0" /></mesh>
       <mesh position={[0, 0.55, -1.84]}><boxGeometry args={[0.55, 0.6, 0.07]} /><meshStandardMaterial color="#e2e8f0" /></mesh>

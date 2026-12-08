@@ -39,7 +39,7 @@ import { useEffect, useRef, useState, Suspense } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, useProgress } from '@react-three/drei';
-import { MiaAvatar, InterviewScene } from './Avatar';
+import { MiaAvatar, InterviewScene, useIsSpeaking } from './Avatar';
 import RehamGLB from './RehamGLB';
 
 // True when this device is worth trying 3D on. Cheap enough to call on
@@ -53,9 +53,15 @@ export function deviceCanDo3D() {
   } catch (e) {
     return false;
   }
+  // Only exclude clearly weak hardware. The previous bar (<=4 cores or
+  // <=4 GB) wrongly pushed many iPhones — including ones that render
+  // the room fine — into the flat 2D fallback, because iOS Safari
+  // reports low core counts on some models and no deviceMemory at all.
+  // The WebGL probe above is the real gate; a runtime failure still
+  // falls back gracefully via the room's error boundary.
   const cores = navigator.hardwareConcurrency || 8;
   const mem = navigator.deviceMemory || 8;
-  if (cores <= 4 || mem <= 4) return false;
+  if (cores <= 2 || mem <= 2) return false;
   return true;
 }
 
@@ -543,7 +549,31 @@ function SceneLoader() {
 
 // Wrapper: 2D fallback on Lite mode / slow devices / no WebGL / context
 // loss, otherwise the live 3D canvas. `size` is the square box in px.
+// Reham as her REAL photo: circular portrait with a soft breathing
+// motion and a speaking glow ring (driven by the shared voice signal).
+// The owner asked for her real picture everywhere instead of any 3D
+// or cartoon Reham.
+export function RehamPhoto({ size = 96 }) {
+  const speaking = useIsSpeaking();
+  return (
+    <div role="img" aria-label="Reham, your English coach" style={{ width: size, height: size, position: 'relative', flexShrink: 0 }}>
+      <style>{`
+        @keyframes reham-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+        @keyframes reham-glow { 0%,100% { box-shadow: 0 0 0 3px rgba(45,212,191,.55), 0 0 14px 2px rgba(45,212,191,.35); } 50% { box-shadow: 0 0 0 4px rgba(45,212,191,.95), 0 0 22px 5px rgba(45,212,191,.55); } }
+      `}</style>
+      <img
+        src="/avatars/circle512.webp"
+        onError={(e) => { if (!e.currentTarget.dataset.fb) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = '/avatars/brand512.png'; } }}
+        alt="Reham, your English coach"
+        style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', border: '3px solid #ffffff', boxShadow: speaking ? undefined : '0 4px 14px rgba(15,23,42,.18)', animation: speaking ? 'reham-glow 1.15s ease-in-out infinite' : 'reham-breathe 4.2s ease-in-out infinite', display: 'block' }}
+      />
+    </div>
+  );
+}
+
 export default function Mia3D({ variant = 'mia', expression = 'smile', size = 96, lite = false }) {
+  // Reham is her real photo everywhere in the app — never 3D or cartoon.
+  if (variant === 'mia') return <RehamPhoto size={size} />;
   // Lazy initial state: this component is dynamically imported with
   // ssr:false, so window exists on first render — no 2D flash.
   const [can3D] = useState(() => deviceCanDo3D());
