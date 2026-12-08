@@ -9,7 +9,9 @@ import { api } from '../lib/api';
 import { humanError } from '../lib/human-error';
 import { speak, stopSpeak, getRecognizer, srSupported } from '../lib/speech';
 import { InterviewScene } from './Avatar';
-const InterviewRoom3D = dynamic(() => import('./InterviewRoom3D'), { ssr: false, loading: () => <InterviewScene /> });
+import OverheadRoom from './OverheadRoom';
+import PhotoPicker from './PhotoPicker';
+import InterviewQuiz from './InterviewQuiz';
 
 function fmt(sec) {
   const m = Math.floor(sec / 60);
@@ -33,6 +35,9 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   const [feedback, setFeedback] = useState(null);
   const [followUp, setFollowUp] = useState(null); // { text } while Reham waits for more
   const [result, setResult] = useState(null);
+  const [finalIv, setFinalIv] = useState(null);
+  const [skipQuiz, setSkipQuiz] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [resumeDraft, setResumeDraft] = useState(null);
   // --- Hands-free interview engine ---
   const [autoMode, setAutoModeState] = useState(() => srSupported());
@@ -392,6 +397,12 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       refresh();
     } catch (e) { setIvErr(humanError(e.message)); setFlow('idle'); }
   }
+  function endNow() {
+    setConfirmEnd(false);
+    stopAll(); releaseMic();
+    if (answersRef.current.length > 0) { finishInterview(); return; }
+    clearDraft(); setStarted(false); setFlow('idle'); setQi(0); qiRef.current = 0; setAnswer(''); setFeedback(null); setFollowUp(null);
+  }
   function skipQuestion() {
     if (flowRef.current === 'feedback' || flowRef.current === 'done') return;
     submitAuto();
@@ -442,9 +453,23 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     if (qi + 1 < questions.length) { setQi(qi + 1); qiRef.current = qi + 1; setAnswer(''); setAnswerVia('typed'); setFeedback(null); setFollowUp(null); questionStartRef.current = Date.now(); return; }
     setStageBoth('closing');
   }
+  if (result && !finalIv && !skipQuiz) {
+    return <InterviewQuiz result={result} onDone={(iv) => { setFinalIv(iv); refresh(); }} onSkip={() => setSkipQuiz(true)} />;
+  }
   if (result) {
+    const fin = finalIv || result;
     return (
       <div className="card center">
+        {fin.quiz && (
+          <div className="card" style={{ background: '#f0fdfa' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#0f766e' }}>FINAL EVALUATION</div>
+            <p style={{ fontSize: 44, fontWeight: 900, color: '#0f766e', margin: '4px 0' }}>{fin.final} / 100</p>
+            <div className="meter-row"><span className="lbl">🎤 Interview (60%)</span><div className="meter"><i style={{ width: `${fin.overall}%` }} /></div><b>{fin.overall}</b></div>
+            <div className="meter-row"><span className="lbl">📝 {fin.quiz.subject} quiz (40%)</span><div className="meter"><i style={{ width: `${fin.quiz.pct}%` }} /></div><b>{fin.quiz.pct}</b></div>
+            <p className="small muted">Quiz: {fin.quiz.correct} of {fin.quiz.total} correct.</p>
+          </div>
+        )}
+        {!fin.quiz && <p className="small muted">Quiz skipped, so this is the interview score only.</p>}
         <div style={{ fontSize: 44 }}>🎓</div>
         <h2>Interview complete!</h2>
         <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Reham • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
@@ -477,7 +502,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           <p className="small muted">Voice recordings stay on this device for this session only — they are never uploaded.</p>
         </div>
         <button className="btn block" onClick={() => onReport({ title: `${(INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'} Report — ${result.subject}`, score: result.overall, rows: [['Type', (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'], ['Subject', result.subject], ['Difficulty', result.difficulty === 'challenging' ? 'Challenging' : 'Standard'], ['Interviewer', 'Reham (HR)'], ['Overall', `${result.overall} / 100`], ...Object.entries(result.perPhase).map(([k, v]) => [`Phase: ${k}`, `${v} / 100`]), ...Object.entries(result.skills).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v} / 100`])], strengths: result.overall >= 70 ? ['Confident, clear answers with good examples.', 'Strong structure across all phases.'] : ['You completed every question of the interview.'], improvements: ['Add a concrete example to every answer.', 'Practise the follow-up questions — detail wins interviews.'], tips: result.tips })}>📄 View / Print Report</button>
-        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => { stopAll(); releaseMic(); setResult(null); setStarted(false); setSubject(''); setIvType('teaching'); setDifficulty('standard'); setQi(0); qiRef.current = 0; setAnswers([]); answersRef.current = []; setAnswer(''); setFeedback(null); setFlow('idle'); setStageBoth('questions'); }}>Practise again</button>
+        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => { stopAll(); releaseMic(); setResult(null); setFinalIv(null); setSkipQuiz(false); setStarted(false); setSubject(''); setIvType('teaching'); setDifficulty('standard'); setQi(0); qiRef.current = 0; setAnswers([]); answersRef.current = []; setAnswer(''); setFeedback(null); setFlow('idle'); setStageBoth('questions'); }}>Practise again</button>
       </div>
     );
   }
@@ -497,7 +522,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           Hands-free mode — Reham asks, I just talk (needs microphone + Chrome on Android/desktop)
         </label>
         {!autoMode && <p className="small" style={{ marginTop: 4 }}>Manual mode: you tap the microphone for each answer and “Next question” yourself.</p>}
-        <InterviewRoom3D subject={title} phase="Welcome" questionNo={1} totalQuestions={questions.length} focus="carter" expression="greeting" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
+        <OverheadRoom name={first}  subject={title} phase="Welcome" questionNo={1} totalQuestions={questions.length} focus="carter" expression="greeting" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
         {resumeDraft && (
           <div className="notice" style={{ marginTop: 10 }}>
             <b>Continue where you stopped?</b> {interviewTitle(resumeDraft.type || 'teaching', resumeDraft.subject)}, question {(resumeDraft.qi || 0) + 1} — your answers so far are saved.
@@ -531,6 +556,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
             </div>
           </div>
         )}
+        <PhotoPicker />
         <button className="btn coral block" style={{ marginTop: 14 }} disabled={ivType === 'teaching' && !subject} onClick={startInterview}>▶ Start interview{autoMode ? ' — hands-free' : ''}</button>
       </div>
     );
@@ -541,7 +567,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     return (
       <div className="card">
         <Hud elapsed={elapsed} qElapsed={qElapsed} qi={0} total={questions.length} stage="Welcome" difficulty={difficulty} />
-        <InterviewRoom3D subject={title} phase="Welcome" questionNo={1} totalQuestions={questions.length} focus="carter" expression="greeting" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
+        <OverheadRoom name={first}  subject={title} phase="Welcome" questionNo={1} totalQuestions={questions.length} focus="carter" expression="greeting" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
         <h2 style={{ fontSize: 19, marginTop: 10 }}>{welcomeLine(ivType, first, title)}</h2>
         {autoMode ? (
           <div className="notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>
@@ -564,7 +590,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     return (
       <div className="card">
         <Hud elapsed={elapsed} qElapsed={qElapsed} qi={questions.length - 1} total={questions.length} stage="Closing" difficulty={difficulty} />
-        <InterviewRoom3D subject={title} phase="Closing" questionNo={questions.length} totalQuestions={questions.length} focus="carter" expression="celebrate" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
+        <OverheadRoom name={first}  subject={title} phase="Closing" questionNo={questions.length} totalQuestions={questions.length} focus="carter" expression="celebrate" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
         <h2 style={{ fontSize: 19, marginTop: 10 }}>{closingLine(ivType, first)}</h2>
         <button className="btn soft btn-sm" onClick={() => speak(closingLine(ivType, first))}>🔊 Hear Reham</button>
         <button className="btn coral block" style={{ marginTop: 10 }} onClick={finishInterview}>Finish interview & get my scores</button>
@@ -575,16 +601,25 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   return (
     <div className="card">
       <Hud elapsed={elapsed} qElapsed={qElapsed} qi={qi} total={questions.length} stage={followUp ? 'Follow-up' : q.phase} difficulty={difficulty} />
-      <InterviewRoom3D
+      <OverheadRoom name={first} 
         subject={title}
         phase={followUp ? 'Follow-up' : q.phase}
         questionNo={qi + 1}
         totalQuestions={questions.length}
+        onEnd={() => setConfirmEnd(true)}
         focus={feedback ? 'carter' : (answer ? 'candidate' : 'carter')}
         expression={feedback ? (feedback.overall >= 90 ? 'celebrate' : feedback.overall >= 70 ? 'correct' : feedback.overall < 40 ? 'wrong' : 'smile') : (answer ? 'listening' : 'your-turn')}
         lite={lite3D}
         fallback={<InterviewScene candidateName={first} />}
       />
+      {confirmEnd && (
+        <div className="notice" style={{ margin: '10px 0' }} role="alertdialog" aria-label="End the interview?">
+          <b>End the interview now?</b>
+          <p className="small" style={{ margin: '4px 0 8px' }}>{answersRef.current.length > 0 ? `Your ${answersRef.current.length} saved answer(s) will be scored, then you take the quiz.` : 'You have not answered a question yet, so nothing will be scored.'}</p>
+          <button className="btn coral btn-sm" onClick={endNow}>Yes, end it</button>
+          <button className="btn ghost btn-sm" style={{ marginLeft: 6 }} onClick={() => setConfirmEnd(false)}>Keep going</button>
+        </div>
+      )}
       <div className="bar" role="progressbar" aria-valuenow={qi + 1} aria-valuemin={1} aria-valuemax={questions.length} aria-label="Interview progress"><i style={{ width: `${((qi + 1) / questions.length) * 100}%` }} /></div>
       <p className="small" style={{ marginTop: 4 }}>Question {qi + 1} of {questions.length} — your answers save after every question.</p>
       <p style={{ marginTop: 10 }}><span className="pill">{title}</span><span className="pill">{q.phase}</span><span className="pill">Question {qi + 1} of {questions.length}</span>{difficulty === 'challenging' && <span className="pill">Challenging</span>}</p>
