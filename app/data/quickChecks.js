@@ -24,7 +24,8 @@ export function phonicsQuiz(sym) {
   const pool = others.length >= 3 ? others : SOUNDS.filter((x) => x.sym !== sym && x.sym !== SIB[sym]);
   const three = (get) => { const used = new Set(); const out = []; let guard = 0; while (out.length < 3 && guard++ < 200) { const o = pool[rng() % pool.length]; const v = get(o); if (!used.has(v) && v !== get(s)) { used.add(v); out.push(v); } } return out; };
   const qs = [];
-  qs.push(build('a' + sym, `Is /${sym}/ a voiced or a voiceless sound?`, s.voiced ? 'Voiced (throat vibrates)' : 'Voiceless (no vibration)', [s.voiced ? 'Voiceless (no vibration)' : 'Voiced (throat vibrates)']));
+  if (s.group === 'cons') qs.push(build('a' + sym, `Is /${sym}/ a voiced or a voiceless sound?`, s.voiced ? 'Voiced (throat vibrates)' : 'Voiceless (no vibration)', [s.voiced ? 'Voiceless (no vibration)' : 'Voiced (throat vibrates)']));
+  else { const GN = { short: 'A short vowel', long: 'A long vowel', diph: 'A diphthong (a glide between two vowel sounds)' }; qs.push(build('a' + sym, `What kind of sound is /${sym}/?`, GN[s.group], [...Object.values(GN).filter((x) => x !== GN[s.group]), 'A consonant'])); }
   qs.push(build('b' + sym, `Which description matches /${sym}/?`, s.mouth.key, three((o) => o.mouth.key)));
   qs.push(build('c' + sym, `Which tip is right for /${sym}/?`, s.mistake, three((o) => o.mistake)));
   // name question: friendly name -> technical name (skip for plain letter names)
