@@ -21,7 +21,7 @@ export async function POST(req) {
     const { flagged } = cleanText(raw);
     if (flagged) return Response.json({ error: 'invalid_name', message: 'That name contains something that cannot be shown here — please choose another.' }, { status: 400 });
     const user = await mutateDb(async (db) => {
-      const acc = db.accounts.find((a) => a.id === auth.user.id);
+      const acc = db.users.find((a) => a.id === auth.user.id);
       if (!acc) return null;
       acc.name = raw;
       return { id: acc.id, email: acc.email, name: acc.name };
