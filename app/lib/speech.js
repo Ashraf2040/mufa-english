@@ -1,9 +1,13 @@
+// ONE place to tune Reham's voice. Browser voices: rate 1 = normal speed.
+export const VOICE = { rate: 0.78, firstRate: 0.72, pitch: 0.95 };
+const PREFER_FEMALE = /samantha|karen|moira|tessa|serena|zira|aria|jenny|google (us|uk) english female|female/i;
+let spokeOnce = false;
 let cachedVoices = [];
 let voicesTried = false;
 function pickEnglishVoice() {
   const vs = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
   const en = vs.filter((v) => /^en[-_]/i.test(v.lang || ''));
-  return en.find((v) => /en[-_]US/i.test(v.lang)) || en.find((v) => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+  return en.find((v) => PREFER_FEMALE.test(v.name || '') && /en[-_](US|GB)/i.test(v.lang)) || en.find((v) => /en[-_]US/i.test(v.lang)) || en.find((v) => /en[-_]GB/i.test(v.lang)) || en[0] || null;
 }
 function ttsError(msg) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-tts-error', { detail: msg }));
@@ -39,7 +43,9 @@ export function speak(text, onEnd) {
     const u = new SpeechSynthesisUtterance(text);
     u.voice = voice;
     u.lang = voice.lang || 'en-US';
-    u.rate = 0.9;
+    u.rate = spokeOnce ? VOICE.rate : VOICE.firstRate;
+    u.pitch = VOICE.pitch;
+    spokeOnce = true;
     u.onend = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
     u.onerror = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
     u.onboundary = (e) => { if (typeof e.charIndex === 'number') miaSpeakingEvent(true, text, e.charIndex); };
