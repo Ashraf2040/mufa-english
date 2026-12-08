@@ -2,6 +2,39 @@
 export const VOICE = { rate: 0.78, firstRate: 0.72, pitch: 0.95 };
 const PREFER_FEMALE = /samantha|karen|moira|tessa|serena|zira|aria|jenny|google (us|uk) english female|female/i;
 let spokeOnce = false;
+// Natural neural-voice recordings (public/voice, Aria, made once offline)
+// for the FIXED interview lines. Anything else (or any failure) falls
+// back to the browser voice below. One shared <audio> element, unlocked
+// on the first tap, so iPhone Safari allows later automatic playback.
+let manifest = null, manifestTried = false, rec = null;
+function loadManifest() {
+  if (manifestTried || typeof window === 'undefined') return;
+  manifestTried = true;
+  fetch('/voice/manifest.json').then((r) => (r.ok ? r.json() : [])).then((m) => {
+    manifest = { exact: new Map(), pats: [] };
+    m.forEach((e) => { if (e.k) manifest.exact.set(e.k, e.f); else manifest.pats.push([new RegExp(e.re), e.f]); });
+  }).catch(() => { manifest = null; });
+}
+function recFor(text) {
+  if (!manifest) return null;
+  const k = String(text).trim().toLowerCase().replace(/\s+/g, ' ');
+  if (manifest.exact.has(k)) return manifest.exact.get(k);
+  const t = String(text).trim().replace(/\s+/g, ' ');
+  for (const [re, f] of manifest.pats) if (re.test(t)) return f;
+  return null;
+}
+function playRecording(file, text, onEnd) {
+  try {
+    if (!rec) rec = new Audio();
+    rec.onended = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
+    rec.onerror = () => { miaSpeakingEvent(false); speakSynth(text, onEnd); };
+    rec.src = '/voice/' + file;
+    const pr = rec.play();
+    miaSpeakingEvent(true, text);
+    if (pr && pr.catch) pr.catch(() => { miaSpeakingEvent(false); speakSynth(text, onEnd); });
+    return true;
+  } catch (e) { return false; }
+}
 let cachedVoices = [];
 let voicesTried = false;
 function pickEnglishVoice() {
@@ -22,11 +55,20 @@ export function setMuted(m) { try { localStorage.setItem('mufa-muted', m ? '1' :
 export function unlockSpeech() {
   if (unlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   unlocked = true;
+  loadManifest();
+  try { if (!rec) rec = new Audio(); rec.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; rec.play().catch(() => {}); } catch (e) {}
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
 }
 // Reham's chat replies: spoken unless muted (also drives the speaking animation).
 export function sayReham(text) { if (isMuted()) return false; return speak(text); }
 export function speak(text, onEnd) {
+  loadManifest();
+  if (typeof window !== 'undefined') { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } }
+  const f = recFor(text);
+  if (f && playRecording(f, text, onEnd)) return true;
+  return speakSynth(text, onEnd);
+}
+function speakSynth(text, onEnd) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     ttsError('Audio is not supported in this browser, so I cannot read aloud.');
     if (onEnd) setTimeout(onEnd, 0);
@@ -66,7 +108,7 @@ export function speak(text, onEnd) {
   cachedVoices = window.speechSynthesis.getVoices();
   return doSpeak();
 }
-export function stopSpeak() { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); miaSpeakingEvent(false); }
+export function stopSpeak() { if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); miaSpeakingEvent(false); }
 export function getRecognizer() {
   if (typeof window === 'undefined') return null;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
