@@ -8,6 +8,7 @@
 // the owner chose her real photo. The camera stays ON THE DEVICE: it
 // is never recorded, uploaded, or sent anywhere.
 import { useEffect, useRef, useState } from 'react';
+import TalkingPhoto from './TalkingPhoto';
 
 const PHOTO = '/avatars/face512.png';
 const PHOTO_FALLBACK = '/avatars/brand512.png';
@@ -85,12 +86,7 @@ export default function FaceCall({ speaking, lite = false, children }) {
       `}</style>
       <div className="fc-stage">
         <div className="fc-bg" style={{ backgroundImage: `url(${PHOTO}), url(${PHOTO_FALLBACK})` }} />
-        <img
-          className="fc-photo"
-          src={PHOTO}
-          onError={(e) => { if (!e.currentTarget.dataset.fb) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = PHOTO_FALLBACK; } }}
-          alt="Reham, your English coach"
-        />
+        <div className="fc-photo" style={{ animation: 'none' }}><TalkingPhoto speaking={!!speaking} alt="Reham, your English coach" /></div>
         <div className="fc-scrim" />
         <div className={`fc-glow ${speaking ? 'speaking' : ''}`} />
         <div className="fc-nametag"><img src="/avatars/brand128.png" alt="" />Reham — your coach</div>

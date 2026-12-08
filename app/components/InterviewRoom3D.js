@@ -18,6 +18,7 @@
 import { useRef, useState, Suspense, useMemo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
+import TalkingPhoto from './TalkingPhoto';
 import * as THREE from 'three';
 import { deviceCanDo3D } from './Mia3D';
 
@@ -322,7 +323,7 @@ function OfficeScene({ subject, phase, questionNo, totalQuestions, focus, expres
           while she speaks. No 3D human figure. */}
       <Html position={[0, 1.2, -1.25]} center zIndexRange={[10, 0]}>
         <div style={{ width: 'min(175px, 44vw)', borderRadius: 14, overflow: 'hidden', background: '#fdf8f0', border: '4px solid #ffffff', boxShadow: focus === 'carter' ? '0 0 0 4px rgba(45,212,191,.95), 0 0 30px 6px rgba(45,212,191,.5)' : '0 10px 28px rgba(0,0,0,.3)', position: 'relative' }}>
-          <img src="/avatars/face512.png" alt="Reham, HR interviewer" style={{ width: '100%', display: 'block', animation: 'reham-breathe 4.6s ease-in-out infinite' }} />
+          <div style={{ aspectRatio: '1 / 1' }}><TalkingPhoto speaking={focus === 'carter'} alt="Reham, HR interviewer" /></div>
           <style>{`@keyframes reham-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } } @keyframes rw { 0%,100% { transform: scaleY(.5); } 50% { transform: scaleY(1.1); } }`}</style>
           <div className="room-tag mia" style={{ position: 'static', transform: 'none', borderRadius: 0, textAlign: 'center', whiteSpace: 'normal' }}>Reham, HR interviewer</div>
           {focus === 'carter' && (
