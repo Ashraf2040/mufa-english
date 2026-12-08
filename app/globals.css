@@ -286,3 +286,8 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 
 /* Copyright footer: sits at the end of the page, padded clear of the fixed bottom nav. */
 .appfoot { text-align: center; font-size: 12px; color: var(--muted); padding: 6px 16px 96px; }
+
+/* scrollable bottom nav when many tabs */
+.bottomnav { overflow-x: auto; scrollbar-width: none; }
+.bottomnav::-webkit-scrollbar { display: none; }
+.bottomnav button { flex: 1 0 58px; }
