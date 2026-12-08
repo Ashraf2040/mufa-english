@@ -255,6 +255,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
 
 function LearnTab({ user, progress, refresh, onReport, lite3D }) {
   const [level, setLevel] = useState(progress?.placement?.level || 'A1');
+  useEffect(() => { if (progress?.placement?.level) setLevel(progress.placement.level); }, [progress?.placement?.at]);
   const [skill, setSkill] = useState('Listening');
   const [lesson, setLesson] = useState(null);
   const [letter, setLetter] = useState(PHONICS[0]);
