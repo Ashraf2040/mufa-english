@@ -172,14 +172,42 @@ function OfficeScene({ subject, phase, questionNo, totalQuestions, focus, expres
       <directionalLight position={[-3, 3, 2]} intensity={0.45} color="#dff3ff" />
       <directionalLight position={[-1, 3, -3]} intensity={0.4} color="#fde68a" />
       <directionalLight position={[0.5, 2.5, 2.5]} intensity={0.7} color="#fff7e6" />
-      {/* room shell: floor + back wall + teal wainscot */}
+      {/* room shell: wood-tone floor + back wall + side walls + teal wainscot */}
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <planeGeometry args={[12, 9]} />
-        <meshStandardMaterial color="#eef2f0" />
+        <meshStandardMaterial color="#e7d9c4" roughness={0.85} />
       </mesh>
       <mesh position={[0, 2, -3]}>
         <planeGeometry args={[12, 4]} />
-        <meshStandardMaterial color="#ffffff" />
+        <meshStandardMaterial color="#faf6ef" />
+      </mesh>
+      <mesh rotation={[0, Math.PI / 2, 0]} position={[-6, 2, 0]}>
+        <planeGeometry args={[9, 4]} />
+        <meshStandardMaterial color="#f3ece0" />
+      </mesh>
+      <mesh rotation={[0, -Math.PI / 2, 0]} position={[6, 2, 0]}>
+        <planeGeometry args={[9, 4]} />
+        <meshStandardMaterial color="#f3ece0" />
+      </mesh>
+      {/* framed school certificates on the back wall */}
+      {[[-4.3, 2.6], [-3.4, 2.6]].map(([x, y], i) => (
+        <group key={i} position={[x, y, -2.96]}>
+          <mesh><boxGeometry args={[0.7, 0.9, 0.04]} /><meshStandardMaterial color="#92400e" roughness={0.6} /></mesh>
+          <mesh position={[0, 0, 0.03]}><planeGeometry args={[0.58, 0.78]} /><meshStandardMaterial color="#fffbeb" /></mesh>
+          <mesh position={[0, 0.14, 0.04]}><planeGeometry args={[0.4, 0.05]} /><meshStandardMaterial color="#0f766e" /></mesh>
+          <mesh position={[0, 0, 0.04]}><planeGeometry args={[0.4, 0.28]} /><meshStandardMaterial color="#e7e5e4" /></mesh>
+        </group>
+      ))}
+      {/* wall clock */}
+      <group position={[4.6, 3.2, -2.96]}>
+        <mesh><cylinderGeometry args={[0.32, 0.32, 0.05, 24]} /><meshStandardMaterial color="#ffffff" /></mesh>
+        <mesh position={[0, 0, 0.03]} rotation={[0, 0, -0.6]}><boxGeometry args={[0.03, 0.2, 0.01]} /><meshStandardMaterial color="#0f172a" /></mesh>
+        <mesh position={[0.05, -0.02, 0.03]} rotation={[0, 0, -1.9]}><boxGeometry args={[0.025, 0.14, 0.01]} /><meshStandardMaterial color="#0f172a" /></mesh>
+      </group>
+      {/* ceiling light panel */}
+      <mesh position={[0, 3.9, 0]}>
+        <boxGeometry args={[1.6, 0.06, 0.7]} />
+        <meshBasicMaterial color="#fff7dd" toneMapped={false} />
       </mesh>
       <mesh position={[0, 0.55, -2.98]}>
         <boxGeometry args={[12, 0.18, 0.05]} />
@@ -204,6 +232,13 @@ function OfficeScene({ subject, phase, questionNo, totalQuestions, focus, expres
         <planeGeometry args={[2.2, 1.8]} />
         <meshBasicMaterial color="#bae6fd" toneMapped={false} />
       </mesh>
+      {/* skyline silhouettes in the window */}
+      {[[-0.7, -0.35, 0.5], [-0.1, -0.2, 0.8], [0.55, -0.4, 0.4], [0.9, -0.3, 0.65]].map(([dx, dy, h], i) => (
+        <mesh key={i} position={[2.6 + dx, 2.6 + dy - (1.8 - h) / 2 + (1.8 - h) / 2, -2.945]}>
+          <planeGeometry args={[0.42, h]} />
+          <meshBasicMaterial color="#93c5d8" toneMapped={false} />
+        </mesh>
+      ))}
       <mesh position={[2.6, 2.6, -2.93]}>
         <boxGeometry args={[2.3, 0.08, 0.04]} />
         <meshStandardMaterial color="#ffffff" />

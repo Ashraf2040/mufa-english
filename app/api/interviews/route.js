@@ -15,8 +15,10 @@ export async function POST(req) {
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
-    const { subject, answers } = await req.json();
+    const { subject, answers, type, difficulty } = await req.json();
     if (!subject) return Response.json({ error: 'subject_required' }, { status: 400 });
+    const ivType = ['teaching', 'scholarship', 'university', 'ielts'].includes(type) ? type : 'teaching';
+    const ivDifficulty = difficulty === 'challenging' ? 'challenging' : 'standard';
     if (!Array.isArray(answers) || answers.length === 0) {
       return Response.json({ error: 'answers_required', message: 'Please answer the interview questions first.' }, { status: 400 });
     }
@@ -35,15 +37,32 @@ export async function POST(req) {
     });
     const overall = Math.round(scored.reduce((s, a) => s + a.score, 0) / scored.length);
     const byPhase = {};
-    for (const ph of ['About You', 'Methods & Strategies', 'Subject Knowledge', 'Your Questions']) {
-      const items = scored.filter((a) => a.phase === ph);
-      byPhase[ph] = items.length ? Math.round(items.reduce((s, a) => s + a.score, 0) / items.length) : 0;
+    for (const a of scored) {
+      const ph = a.phase || 'General';
+      if (!byPhase[ph]) byPhase[ph] = [];
+      byPhase[ph].push(a.score);
     }
+    for (const ph of Object.keys(byPhase)) byPhase[ph] = Math.round(byPhase[ph].reduce((s, v) => s + v, 0) / byPhase[ph].length);
     const mean = (k) => {
       const vals = scored.map((a) => a[k]).filter((v) => typeof v === 'number');
       return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
     };
-    const skills = { pronunciation: mean('pronunciation'), fluency: mean('fluency'), grammar: mean('grammar'), vocabulary: mean('vocabulary') };
+    const skills = { pronunciation: mean('pronunciation'), fluency: mean('fluency'), grammar: mean('grammar'), vocabulary: mean('vocabulary'), confidence: null };
+    // Confidence: not how GOOD the English is (the other scores cover
+    // that) but how the answers were DELIVERED — solid length, no
+    // skipped questions, few hesitation fillers. Typed and voice both
+    // get it; only pronunciation needs real speech.
+    {
+      const words = scored.map((a) => (a.answer || '').split(/\s+/).filter(Boolean).length);
+      const skipped = scored.filter((a) => !(a.answer || '').trim()).length;
+      const fillers = scored.reduce((n, a) => n + ((a.answer || '').toLowerCase().match(/\b(um+|uh+|er+|hmm+)\b/g) || []).length, 0);
+      const avgWords = words.length ? words.reduce((x, y) => x + y, 0) / words.length : 0;
+      let c = 100;
+      c -= Math.min(60, Math.max(0, (22 - avgWords) * 4)); // thin answers shake confidence
+      c -= skipped * 25; // an unanswered question is the biggest tell
+      c -= Math.min(20, fillers * 3); // hesitation fillers
+      skills.confidence = Math.max(0, Math.round(c));
+    }
     const tips = [
       'Open with a confident summary of who you are and what you bring.',
       'Always give an example: a real lesson, a real student, a real result.',
@@ -54,7 +73,7 @@ export async function POST(req) {
     if (scored.some((a) => a.gibberish)) tips.unshift('Some answers did not read as English — answer in full, real sentences.');
     const saved = await mutateDb(async (db) => {
       const p = ensureProgress(db, auth.user.id);
-      const r = { id: `iv_${Date.now()}`, subject, overall, skills, perPhase: byPhase, tips, answers: scored, at: new Date().toISOString() };
+      const r = { id: `iv_${Date.now()}`, subject, type: ivType, difficulty: ivDifficulty, overall, skills, perPhase: byPhase, tips, answers: scored, at: new Date().toISOString() };
       p.interviews.unshift(r);
       awardXp(p, Math.round(overall / 10), { type: 'interview', level: null, skill: 'Interview', score: overall, detail: { subject } });
       return r;

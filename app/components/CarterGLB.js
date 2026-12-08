@@ -70,14 +70,23 @@ function CarterRig({ expression = 'smile' }) {
   // pose and pitches her head back to face the ceiling.
   const headBase = useRef(null);
   const smooth = useRef({ headX: 0, headY: 0, headZ: 0, jaw: 0, smile: 0, brow: 0, blink: 0 });
+  const gestureSmooth = useRef(0);
+  const spineLean = useRef(0);
   const blink = useRef({ next: 2, start: -1 });
 
+  const armRef = useRef({}); // gesture bones, additive like the head
+  const armBase = useRef({});
   useEffect(() => {
     let mesh = null;
     let head = null;
+    const want = ['RightArm', 'LeftArm', 'RightForeArm', 'LeftForeArm', 'Spine1', 'Spine2'];
     clone.traverse((o) => {
       if (!mesh && o.isSkinnedMesh && o.morphTargetDictionary && o.morphTargetDictionary.jawOpen !== undefined) mesh = o;
       if (!head && o.isBone && o.name === 'Head') head = o;
+      if (o.isBone && want.includes(o.name) && !armRef.current[o.name]) {
+        armRef.current[o.name] = o;
+        armBase.current[o.name] = o.rotation.clone();
+      }
     });
     meshRef.current = mesh;
     headRef.current = head;
@@ -157,6 +166,40 @@ function CarterRig({ expression = 'smile' }) {
     // imperceptibly, so she reads as alive, not frozen. The 1.02
     // base scale of the model is preserved.
     clone.scale.y = 1.02 * (1 + Math.sin(t * 1.2) * 0.006);
+
+    // --- natural gestures: while she speaks, her right forearm lifts
+    // and waves gently (the calm "explaining" gesture interviewers
+    // make); while she listens, she leans slightly toward the
+    // candidate. Small angles ADDED to the captured rest rotations —
+    // overwriting them would snap the pose (same lesson as the head).
+    const arms = armRef.current;
+    const bases = armBase.current;
+    const g = speaking ? 1 : 0;
+    gestureSmooth.current = THREE.MathUtils.damp(gestureSmooth.current, g, 3, dt);
+    const gs = gestureSmooth.current;
+    if (arms.RightForeArm && bases.RightForeArm) {
+      const b = bases.RightForeArm;
+      arms.RightForeArm.rotation.set(
+        b.x + gs * (-0.35 + Math.sin(t * 1.7) * 0.07),
+        b.y + gs * Math.sin(t * 1.1) * 0.05,
+        b.z + gs * (0.12 + Math.sin(t * 2.3) * 0.05),
+      );
+    }
+    if (arms.LeftForeArm && bases.LeftForeArm) {
+      const b = bases.LeftForeArm;
+      arms.LeftForeArm.rotation.set(
+        b.x + gs * (-0.2 + Math.sin(t * 1.4 + 1.3) * 0.05),
+        b.y + gs * Math.sin(t * 0.9 + 0.6) * 0.04,
+        b.z + gs * (-0.08 + Math.sin(t * 1.9 + 2.1) * 0.04),
+      );
+    }
+    const spine = arms.Spine1 || arms.Spine2;
+    const spineBase = bases.Spine1 || bases.Spine2;
+    if (spine && spineBase) {
+      const lean = expr === 'listening' ? 0.09 : expr === 'celebrate' ? -0.05 : 0;
+      spineLean.current = THREE.MathUtils.damp(spineLean.current, lean, 3, dt);
+      spine.rotation.set(spineBase.x + spineLean.current + Math.sin(t * 1.2) * 0.006, spineBase.y, spineBase.z);
+    }
   });
 
   // Rocketbox adult ≈1.7 units tall. Lowered so the desk hides her
