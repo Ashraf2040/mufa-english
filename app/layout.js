@@ -26,7 +26,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body>
         {children}
-        <footer className="appfoot">© 2026 Ashraf Flefl. All rights reserved.</footer>
+        <footer className="appfoot">© 2026 Ashraf Flefl. All rights reserved. · <a href="/privacy" style={{ color: 'inherit' }}>Privacy &amp; Terms</a></footer>
         <script
           dangerouslySetInnerHTML={{
             __html:
