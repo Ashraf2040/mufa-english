@@ -24,6 +24,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+// Optional free TURN server (e.g. Metered free tier or a coturn install),
+// injected at build time. Without it, strict NATs cannot connect and the
+// UI says so honestly after a few seconds of "Connecting…".
+if (process.env.NEXT_PUBLIC_TURN_URL) {
+  ICE.push({
+    urls: process.env.NEXT_PUBLIC_TURN_URL,
+    username: process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
+    credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
+  });
+}
+export const TURN_CONFIGURED = !!process.env.NEXT_PUBLIC_TURN_URL;
 const FILE_CHUNK = 64 * 1024;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -43,6 +54,7 @@ export function useCallRoom(roomCode, myName, opts) {
   const [boardLocked, setBoardLocked] = useState(false);
   const [recording, setRecording] = useState({ on: false, by: '', at: 0 });
   const [activeSpeaker, setActiveSpeaker] = useState(null);
+  const [mediaDenied, setMediaDenied] = useState(false);
   const peerRef = useRef(null);
   const conns = useRef(new Map());
   const calls = useRef(new Map());
@@ -294,10 +306,19 @@ export function useCallRoom(roomCode, myName, opts) {
   useEffect(() => {
     let dead = false;
     (async () => {
+      // Media first, but a denied camera/mic must NOT kill the room:
+      // the peer still connects so the person can watch, listen and chat,
+      // with an honest notice and a Retry once they allow permission.
+      let stream = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: opts.video ? { width: 480, height: 360 } : false });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: opts.video ? { width: 480, height: 360 } : false });
         if (dead) { stream.getTracks().forEach((t) => t.stop()); return; }
         localRef.current = stream; setLocal(stream);
+        setMediaDenied(false);
+      } catch (e) {
+        setMediaDenied(true);
+      }
+      try {
         const { default: PeerCtor } = await import('peerjs');
         const id = opts.isHost ? `mufa-${roomCode}` : undefined;
         const peer = new PeerCtor(id, { config: { iceServers: ICE } });
@@ -307,22 +328,22 @@ export function useCallRoom(roomCode, myName, opts) {
           if (!opts.isHost) {
             const host = `mufa-${roomCode}`;
             wireData(peer.connect(host, { reliable: true }));
-            wireCall(peer.call(host, stream));
+            if (stream) wireCall(peer.call(host, stream));
           }
         });
         peer.on('connection', (c) => wireData(c));
         peer.on('call', (call) => {
           if (call.metadata?.kind === 'screen') { call.answer(); wireScreenCall(call); return; }
-          call.answer(stream); wireCall(call);
+          call.answer(stream || undefined); wireCall(call);
         });
-        peer.on('error', (e) => setError(e.type === 'unavailable-id' ? 'This room code is already in use — pick another code.' : e.type === 'peer-unavailable' ? 'Room not found. Check the code and try again.' : (e.message || 'Connection problem. Some networks need TURN, which is not set up — try another network.')));
+        peer.on('error', (e) => setError(e.type === 'unavailable-id' ? 'This room code is already in use — pick another code.' : e.type === 'peer-unavailable' ? 'Room not found. Check the code and try again.' : (e.message || (TURN_CONFIGURED ? 'Connection problem — tap Retry, or try another network.' : 'Connection problem. This network may need a TURN server, which is not set up — try another network.'))));
       } catch (e) {
-        setError('Camera or microphone permission was denied. You can still join the chat below, or allow the microphone and try again.');
+        setError('The call service could not start in this browser. You can still use the chat once others join — or try another browser.');
       }
     })();
     return () => { dead = true; leave(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode]);
+  }, [roomCode, opts.attempt || 0]);
 
   // Active speaker: loudest audio level (local or remote) above a floor.
   useEffect(() => {
@@ -393,5 +414,7 @@ export function useCallRoom(roomCode, myName, opts) {
     boardStrokes, boardLocked, pushStroke, clearBoard, setBoardLock, openWhiteboard,
     recording, broadcastRecording,
     activeSpeaker,
+    mediaDenied,
+    turnConfigured: TURN_CONFIGURED,
   };
 }

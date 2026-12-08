@@ -19,7 +19,7 @@
 //    "Recording" notice while it runs — no hidden recording.
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useCallRoom } from '../lib/useCallRoom';
+import { useCallRoom, TURN_CONFIGURED } from '../lib/useCallRoom';
 import { useCallRecorder } from '../lib/useCallRecorder';
 import { cleanText } from '../lib/safety';
 import { newRoomCode } from '../lib/safety';
@@ -39,12 +39,25 @@ const PROMPTS = [
   'Give your opinion: is it better to learn English alone or with friends? Why?',
 ];
 
-function VideoTile({ stream, label, mine, active, small }) {
+function initialsOf(label) {
+  const parts = String(label || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+  const s = (parts[0]?.[0] || '?') + (parts.length > 1 ? parts[parts.length - 1][0] : '');
+  return s.toUpperCase();
+}
+
+export function VideoTile({ stream, label, mine, active, small, note }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current && stream) ref.current.srcObject = stream; }, [stream]);
   return (
-    <figure style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: '#0b1f1e', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
-      <video ref={ref} autoPlay playsInline muted={mine} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+    <figure style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: stream ? '#0b1f1e' : '#f0fdfa', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
+      {stream ? (
+        <video ref={ref} autoPlay playsInline muted={mine} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      ) : (
+        <div className="video-placeholder" aria-label={`${label} — camera off`}>
+          <div className="initials">{initialsOf(label)}</div>
+          {note && <div className="vp-note">{note}</div>}
+        </div>
+      )}
       <figcaption style={{ position: 'absolute', left: 6, bottom: 6, color: '#fff', background: '#0f766ecc', padding: '2px 8px', borderRadius: 999, fontSize: small ? 11 : 12 }}>{label}{active ? ' 🎙️' : ''}</figcaption>
     </figure>
   );
@@ -61,7 +74,7 @@ export function CreateRoomCard({ userName }) {
   return (
     <div className="card">
       <h2>📞 Real Call Room — call a friend</h2>
-      <p className="muted">A real audio/video call between real people (2–4 friends), with Reham as facilitator. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. Some networks need a TURN server, which is not set up — if a friend cannot connect, try another network. iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
+      <p className="muted">A real audio/video call between real people (2–4 friends), with Reham as facilitator. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. {TURN_CONFIGURED ? 'A TURN relay is configured, so strict networks can connect too.' : 'Some networks need a TURN server, which is not set up yet — if a friend cannot connect, try another network.'} iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
       <label>Your name (shown to friends)</label>
       <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={under13} onChange={(e) => setUnder13(e.target.checked)} /> I am under 13 — my parent or teacher approved this call</label>
@@ -89,8 +102,18 @@ export function CreateRoomCard({ userName }) {
 
 export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
   const first = firstName({ name });
-  const room = useCallRoom(code, name, { video, isHost });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, remove, leave } = room;
+  const [attempt, setAttempt] = useState(0);
+  const room = useCallRoom(code, name, { video, isHost, attempt });
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, remove, leave, mediaDenied, turnConfigured } = room;
+  // Honest connecting state: if the peer has not connected after 10s,
+  // say why (TURN) and offer a Retry instead of spinning forever.
+  const [slowConnect, setSlowConnect] = useState(false);
+  useEffect(() => {
+    setSlowConnect(false);
+    if (connected || error) return undefined;
+    const t = setTimeout(() => setSlowConnect(true), 10000);
+    return () => clearTimeout(t);
+  }, [connected, error, attempt]);
   const { screenRemotes, myScreen, isSharingScreen, startScreenShare, stopScreenShare, screenShareSupported, isIOS,
     stage, broadcastStage, material, materialBytes, shareMaterial, setMaterialPage, stopMaterial,
     boardStrokes, boardLocked, pushStroke, clearBoard, setBoardLock, openWhiteboard,
@@ -185,7 +208,26 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     <div className="card">
       <h2>📞 Live Room: {code} {isHost ? '(you are the host)' : ''}</h2>
       <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : 'Connecting…'}</p>
-      {error && <div className="error" role="alert">{error}</div>}
+      {!connected && !error && slowConnect && (
+        <div className="notice" role="status">
+          <b>Still connecting…</b> {turnConfigured
+            ? 'The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.'
+            : 'Some networks need a TURN relay server, which is not set up yet. If this keeps spinning, try another network (for example mobile data).'}
+          <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
+        </div>
+      )}
+      {error && (
+        <div className="error" role="alert">
+          {error}
+          <div style={{ marginTop: 8 }}><button className="btn ghost btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry</button></div>
+        </div>
+      )}
+      {mediaDenied && !error && (
+        <div className="notice" role="status">
+          <b>You joined with chat only</b> — your camera/microphone is off or blocked. You can watch, listen and type. Allow the camera/microphone in your browser, then tap Retry to join with video.
+          <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry with camera</button></div>
+        </div>
+      )}
       {recording.on && (
         <div className="error" role="alert" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 18 }}>●</span><b>Recording {recTime}</b>
@@ -221,13 +263,13 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
-            <VideoTile stream={local} label="You" mine small active={activeSpeaker === 'me'} />
+            <VideoTile stream={local} label="You" mine small active={activeSpeaker === 'me'} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
             {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} />)}
           </div>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))' }}>
-          <VideoTile stream={local} label="You" mine active={activeSpeaker === 'me'} />
+          <VideoTile stream={local} label="You" mine active={activeSpeaker === 'me'} note={local ? '' : (mediaDenied ? 'Camera off — you are in chat-only mode' : 'Starting your camera…')} />
           {remotes.map((r) => (
             <div key={r.id}>
               <VideoTile stream={r.stream} label={r.name} active={activeSpeaker === r.id} />
@@ -245,16 +287,17 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
 
       <div className="notice" style={{ marginTop: 10 }}><b>Reham (facilitator):</b> {PROMPTS[promptIdx]} <span className="small">— new prompt every 90 seconds.</span></div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn" onClick={toggleMute}>{muted ? 'Unmute' : 'Mute'}</button>
-        <button className="btn" onClick={onShareScreen} disabled={!screenShareSupported && !isSharingScreen}>
+      <div className="call-controls">
+        <button className="btn ghost" onClick={toggleMute}>{muted ? '🔇 Unmute' : '🎤 Mute'}</button>
+        <button className="btn ghost" onClick={onShareScreen} disabled={!screenShareSupported && !isSharingScreen}>
           {isSharingScreen ? '■ Stop sharing' : '🖥️ Share screen'}
         </button>
-        <button className="btn" onClick={() => fileRef.current?.click()}>📄 Share material</button>
+        <button className="btn ghost" onClick={() => fileRef.current?.click()}>📄 Share material</button>
         <input ref={fileRef} type="file" accept=".pdf,.ppt,.pptx" style={{ display: 'none' }} onChange={onMaterialFile} />
         <button className={`btn ${stage?.kind === 'whiteboard' ? '' : 'ghost'}`} onClick={onWhiteboard}>✏️ Whiteboard</button>
+        <span className="spacer" />
         {isHost && (
-          <button className="btn" style={rec.recording ? { background: '#dc2626' } : undefined} onClick={onRecord} disabled={recording.on && !rec.recording}>
+          <button className={`btn ${rec.recording ? 'danger' : 'ghost'}`} onClick={onRecord} disabled={recording.on && !rec.recording}>
             {rec.recording ? `● Stop recording (${recTime})` : '● Record'}
           </button>
         )}
@@ -278,7 +321,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         <input className="input" style={{ margin: 0 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendChat(); }} placeholder="Type in English… Reham will reply." maxLength={300} />
         <button className="btn" onClick={sendChat}>Send</button>
       </div>
-      <p className="small">Best for 2–4 people. Some networks need TURN (not set up). iOS Safari needs a tap before audio plays.</p>
+      <p className="small">Best for 2–4 people. {turnConfigured ? 'A TURN relay is configured for strict networks.' : 'Some networks need a TURN relay (not set up yet).'} iOS Safari needs a tap before audio plays.</p>
     </div>
   );
 }

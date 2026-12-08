@@ -408,7 +408,8 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <div style={{ marginTop: 12 }}>
           <h3>Live feedback — {feedback.overall}/100</h3>
           {feedback.repeated && <div className="error">You used this exact answer for an earlier question — interviewers notice repetition. Give this question its own answer and example.</div>}
-          {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall < 55 && <div className="notice">Good start — add more detail: give an example and a reason, then read the model answer below.</div>}
+          {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall < 25 && <div className="error">That answer was too short or unclear to score — Ms. Carter could not use it. Answer the question in 2–3 full sentences with a real example, then compare with the model answer below.</div>}
+          {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall >= 25 && feedback.overall < 55 && <div className="notice">A fair start — now add more detail: give an example and a reason, then read the model answer below.</div>}
           {feedback.offTopic && <div className="error">That answer is not about the question — read the question again and answer that topic.</div>}
           {feedback.gibberish && <div className="error">That answer did not read as English, so it scored near 0. Answer in full, real sentences.</div>}
           {feedback.pronunciation === null && <p className="small">Pronunciation is not assessed for typed answers — it is only scored from real speech.</p>}
