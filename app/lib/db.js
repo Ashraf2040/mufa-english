@@ -1,19 +1,63 @@
-// Blob-backed JSON database for MUFA English.
-// Single document `mufa-db.json` in a private Vercel Blob store.
-// Auth: Vercel OIDC is automatic on Vercel when BLOB_STORE_ID is set —
-// no token is hardcoded or invented here.
-// If BLOB_STORE_ID is missing, every DB call throws a
-// StorageNotConfigured error, which API routes translate into
-// { error: 'storage_not_configured' }.
-import { get, put } from '@vercel/blob';
+// MUFA English database layer — router.
+// Storage engine is chosen by environment, with ZERO code changes in
+// the API routes:
+//   - DATABASE_URL / POSTGRES_URL present  → Neon Postgres (app/lib/neon-db.js)
+//   - otherwise, BLOB_STORE_ID / BLOB_READ_WRITE_TOKEN → Vercel Blob JSON doc (app/lib/blob-db.js)
+// The exported surface (loadDb / saveDb / mutateDb / recordRateLimit and
+// every helper below) is identical for both engines. When Postgres is
+// first configured, the existing Blob document is imported
+// automatically (one transaction, all-or-nothing, re-runnable).
+import { StorageNotConfigured, blobConfigured, blobLoadDb, blobSaveDb, blobMutateDb, _bindShape as _bindBlobShape } from './blob-db.js';
+import { neonConfigured, neonLoadDb, neonSaveDb, neonMutateDb, _bindShape as _bindNeonShape } from './neon-db.js';
 
-const PATHNAME = 'mufa-db.json';
+export { StorageNotConfigured };
 
-export class StorageNotConfigured extends Error {
-  constructor() {
-    super('storage_not_configured');
-    this.code = 'storage_not_configured';
-  }
+export function storageConfigured() {
+  return neonConfigured() || blobConfigured();
+}
+
+// Rate limiting for the password flows, persisted so it survives across
+// serverless invocations. Max 5 attempts per key per hour.
+// Returns true when the attempt is allowed (and records it), false when
+// the caller is over the limit.
+export async function recordRateLimit(key, max = 5, windowMs = 3600000) {
+  return mutateDb(async (db) => {
+    if (!Array.isArray(db.resetAttempts)) db.resetAttempts = [];
+    const now = Date.now();
+    db.resetAttempts = db.resetAttempts.filter((a) => now - a.at < windowMs);
+    const count = db.resetAttempts.filter((a) => a.key === key).length;
+    if (count >= max) return false;
+    db.resetAttempts.push({ key, at: now });
+    return true;
+  });
+}
+
+function afterLoad(db) {
+  normaliseRoles(db);
+  seedAdminRoles(db);
+}
+
+_bindBlobShape(emptyDb, afterLoad);
+_bindNeonShape(emptyDb, afterLoad);
+
+const useNeon = () => neonConfigured();
+
+export async function loadDb() {
+  if (!storageConfigured()) throw new StorageNotConfigured();
+  return useNeon() ? neonLoadDb() : blobLoadDb();
+}
+
+export async function saveDb(db) {
+  if (!storageConfigured()) throw new StorageNotConfigured();
+  return useNeon() ? neonSaveDb(db) : blobSaveDb(db);
+}
+
+// Run a read-modify-write so concurrent requests cannot overwrite each
+// other's changes (a real transaction + advisory lock on Postgres, a
+// serialized promise chain on Blob).
+export async function mutateDb(fn) {
+  if (!storageConfigured()) throw new StorageNotConfigured();
+  return useNeon() ? neonMutateDb(fn) : blobMutateDb(fn);
 }
 
 export function emptyDb() {
@@ -39,120 +83,7 @@ export function emptyDb() {
   };
 }
 
-// Rate limiting for the password flows, persisted in the Blob DB so it
-// survives across serverless invocations. Max 5 attempts per key per hour.
-// Returns true when the attempt is allowed (and records it), false when
-// the caller is over the limit.
-export async function recordRateLimit(key, max = 5, windowMs = 3600000) {
-  return mutateDb(async (db) => {
-    if (!Array.isArray(db.resetAttempts)) db.resetAttempts = [];
-    const now = Date.now();
-    db.resetAttempts = db.resetAttempts.filter((a) => now - a.at < windowMs);
-    const count = db.resetAttempts.filter((a) => a.key === key).length;
-    if (count >= max) return false;
-    db.resetAttempts.push({ key, at: now });
-    return true;
-  });
-}
-
-function storageConfigured() {
-  return Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
-}
-
-// In-memory cache so a burst of requests does not re-download the doc.
-// A module-level promise lock serialises writes to avoid lost updates.
-let cache = null;
-let cacheAt = 0;
-let writeLock = Promise.resolve();
-const CACHE_TTL_MS = 5000;
-
-export async function loadDb() {
-  if (!storageConfigured()) throw new StorageNotConfigured();
-  const now = Date.now();
-  if (cache && now - cacheAt < CACHE_TTL_MS) return cache;
-  let result = null;
-  try {
-    result = await get(PATHNAME, { access: 'private', useCache: false });
-  } catch (e) {
-    // BlobNotFoundError (or a 404-ish error) means: first run, no doc yet.
-    if (e && (e.name === 'BlobNotFoundError' || /not found/i.test(e.message || ''))) {
-      cache = emptyDb();
-      normaliseRoles(cache);
-      seedAdminRoles(cache);
-      cacheAt = now;
-      return cache;
-    }
-    throw e;
-  }
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    cache = emptyDb();
-    normaliseRoles(cache);
-    seedAdminRoles(cache);
-    cacheAt = now;
-    return cache;
-  }
-  const text = await new Response(result.stream).text();
-  try {
-    const parsed = JSON.parse(text || '{}');
-    cache = { ...emptyDb(), ...parsed };
-    // Admin bootstrap: runs only while no admin exists yet, and only
-    // sets `role` on the owner's existing accounts. It applies in
-    // memory here (effective immediately) and is persisted by the next
-    // normal save; it re-applies on every load until it persists, so
-    // it can never be lost by a cold start.
-    normaliseRoles(cache);
-    seedAdminRoles(cache);
-  } catch {
-    cache = emptyDb();
-  }
-  cacheAt = now;
-  return cache;
-}
-
-export async function saveDb(db) {
-  if (!storageConfigured()) throw new StorageNotConfigured();
-  // Serialise writes through a promise chain (lock).
-  const run = writeLock.then(async () => {
-    const body = JSON.stringify(db);
-    await put(PATHNAME, body, {
-      access: 'private',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: 'application/json',
-    });
-    cache = db;
-    cacheAt = Date.now();
-  });
-  // Keep the chain alive even if one write fails.
-  writeLock = run.catch(() => {});
-  return run;
-}
-
-// Run a read-modify-write inside the lock so concurrent requests
-// cannot overwrite each other's changes.
-export async function mutateDb(fn) {
-  if (!storageConfigured()) throw new StorageNotConfigured();
-  const run = writeLock.then(async () => {
-    const db = await loadDbFresh();
-    const out = await fn(db);
-    await put(PATHNAME, JSON.stringify(db), {
-      access: 'private',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: 'application/json',
-    });
-    cache = db;
-    cacheAt = Date.now();
-    return out;
-  });
-  writeLock = run.catch(() => {});
-  return run;
-}
-
-async function loadDbFresh() {
-  cache = null;
-  return loadDb();
-}
+// Rate limiting lives at the top of this file (recordRateLimit).
 
 export function newId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
