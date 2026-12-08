@@ -25,8 +25,10 @@ function FaceStage({ expr }) {
         <planeGeometry args={[8, 6]} />
         <meshStandardMaterial color="#e7d9c4" />
       </mesh>
-      {/* bust framing: origin at her feet, camera at chest/head height */}
-      <group position={[0, 0.42, 0]}>
+      {/* bust framing: origin at her feet; the camera sits at head
+          height and looks at her face (y≈1.55 of the ~1.7-unit figure),
+          so her face and upper body fill the frame like a video call. */}
+      <group position={[0, 0, 0]}>
         <RehamGLB expression={expr} />
       </group>
       <Html position={[0, 2.05, 0]} center distanceFactor={8} zIndexRange={[10, 0]}>
@@ -72,7 +74,7 @@ export default function FaceCall({ speaking, lite = false }) {
           </div>
         ) : (
           <div style={{ height: 340 }}>
-            <Canvas camera={{ position: [0, 1.62, 1.35], fov: 32 }} dpr={[1, 2]}>
+            <Canvas camera={{ position: [0, 1.52, 1.25], fov: 34 }} dpr={[1, 2]} onCreated={({ camera }) => camera.lookAt(0, 1.48, 0)}>
               <Suspense fallback={null}>
                 <FaceStage expr={speaking ? 'explaining' : 'listening'} />
               </Suspense>
