@@ -930,6 +930,7 @@ function TeamPanel({ group, onReport }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
+  const [repLevel, setRepLevel] = useState('all');
   async function load() {
     setOpen(true);
     try { setData(await api(`/api/groups/${group.id}/team`)); setErr(''); } catch (e) { setErr(humanError(e.message)); }
@@ -945,11 +946,13 @@ function TeamPanel({ group, onReport }) {
               <p className="small">{data.summary.members} members • {data.summary.active} started ({data.summary.completionRate}%) • team average {data.summary.avgScore ?? '—'}</p>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', fontSize: 12.5, borderCollapse: 'collapse' }}>
-                  <thead><tr style={{ textAlign: 'left' }}><th>Name</th><th>Lessons</th><th>Avg</th><th>XP</th><th>Cert</th></tr></thead>
-                  <tbody>{data.rows.map((r, i) => <tr key={i}><td>{r.name}</td><td>{r.lessonsDone}</td><td>{r.avgScore ?? '—'}</td><td>{r.xp}</td><td>{r.certificates || '—'}</td></tr>)}</tbody>
+                  <thead><tr style={{ textAlign: 'left' }}><th>Name</th><th>Lessons</th><th>Avg</th><th>XP</th><th>Cert</th><th>Report</th></tr></thead>
+                  <tbody>{data.rows.map((r, i) => <tr key={i}><td>{r.name}</td><td>{r.lessonsDone}</td><td>{r.avgScore ?? '—'}</td><td>{r.xp}</td><td>{r.certificates || '—'}</td><td><a href={`/api/groups/${group.id}/report-pdf?member=${r.id}&level=${repLevel}`} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>PDF</a></td></tr>)}</tbody>
                 </table>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <select value={repLevel} onChange={(e) => setRepLevel(e.target.value)} aria-label="Report level" style={{ padding: '4px 6px' }}><option value="all">All levels</option>{['A1', 'A2', 'B1', 'B2', 'C1'].map((l) => <option key={l} value={l}>Level {l}</option>)}</select>
+                <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/api/groups/${group.id}/report-pdf?member=all&level=${repLevel}`} target="_blank" rel="noreferrer">📄 Team report (PDF)</a>
                 <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/api/groups/${group.id}/team?format=csv`}>⬇ Excel (CSV)</a>
                 <button className="btn btn-sm ghost" onClick={() => onReport({ title: `Team Progress — ${group.name}`, score: data.summary.avgScore ?? 0, rows: [['Members', data.summary.members], ['Started', `${data.summary.active} (${data.summary.completionRate}%)`], ['Team average', data.summary.avgScore ?? '—'], ...data.rows.map((r) => [r.name, `${r.lessonsDone} lessons • avg ${r.avgScore ?? '—'} • ${r.xp} XP${r.certificates ? ' • cert ' + r.certificates : ''}`])], strengths: ['Progress is shown only to the team manager.'], improvements: [], tips: [] })}>📄 PDF report</button>
               </div>
