@@ -214,7 +214,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
             </div>
             <p className="small">💡 {lesson.tip}</p>
             {(lesson.skill === 'Pronunciation' || lesson.skill === 'Real Life') && (
-              <div className="card" style={{ background: '#f0fdfa' }}>
+              <div className="card" style={{ background: 'var(--tint)' }}>
                 <h3>🎤 Say it yourself</h3>
                 <p className="muted">Tap the microphone, {first}, and read the lines above out loud.</p>
                 <button className={`btn ${listening ? 'coral' : ''}`} onClick={() => listenLine(lesson.script[0]?.text || '')}>{listening ? '● Listening…' : '🎤 Speak'}</button>
@@ -241,7 +241,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
             <div style={{ fontSize: 44 }}>🎉</div>
             <h2>Lesson complete!</h2>
             <p className="muted">You answered {finalResult?.correct ?? 0} of {finalResult?.total ?? lesson.questions.length} correctly.</p>
-            <p style={{ fontSize: 34, fontWeight: 900, color: '#0f766e' }}>{finalResult?.score ?? 0} / 100</p>
+            <p style={{ fontSize: 34, fontWeight: 900, color: 'var(--accent)' }}>{finalResult?.score ?? 0} / 100</p>
             <p className="muted">{(finalResult?.score ?? 0) >= 70 ? 'Great understanding — well done!' : (finalResult?.score ?? 0) >= 40 ? 'Good effort — listen to the scene again and retake the questions to improve.' : 'Keep practising — listen to the scene again, then retake the questions.'}</p>
             <button className="btn block" onClick={() => onReport(finalResult?.score ?? 0)}>📄 View / Print Report</button>
             <button className="btn ghost block" style={{ marginTop: 8 }} onClick={onClose}>Back to lessons</button>
@@ -316,7 +316,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
                 <button key={p.letter} className={`phonics-btn ${letter.letter === p.letter ? 'sel' : ''}`} onClick={() => { setLetter(p); speak(`${p.letter}. ${p.word}. ${p.sentence}`); }}>{p.letter}</button>
               ))}
             </div>
-            <div className="card" style={{ background: '#f0fdfa', marginTop: 12 }}>
+            <div className="card" style={{ background: 'var(--tint)', marginTop: 12 }}>
               <h2 style={{ fontSize: 30 }}>{letter.letter} — {letter.word}</h2>
               <p className="muted">Sound: <b>{letter.sound}</b></p>
               <p>“{letter.sentence}”</p>
@@ -919,7 +919,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
               <div key={k} className="meter-row"><span className="lbl" style={{ textTransform: 'capitalize' }}>{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
             ))}
             {callResult.scores.pronunciation === undefined && <p className="small">Pronunciation was not assessed — it is only scored from real speech. Speak into the microphone next time to get a pronunciation score.</p>}
-            <p style={{ fontSize: 24, fontWeight: 900, color: '#0f766e' }}>{callResult.overall} / 100</p>
+            <p style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent)' }}>{callResult.overall} / 100</p>
             <p className="muted">💬 Reham: {callResult.feedback}</p>
             <p className="small">Saved to your Progress{callPosted ? ' and posted to the group feed.' : groupId ? '.' : ' (no group was picked, so nothing was posted to a group feed).'}</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1248,7 +1248,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
         {certs.length === 0 && <p className="muted">Certificates unlock when you complete at least 30 of the 43 lessons in a level with scores of 70% or more, and your level average is 70% or more. Keep learning!</p>}
         {certs.map((c, i) => (
           <div key={i} className="cert">
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: '#92400e' }}>MUFA ENGLISH CERTIFICATE</div>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: 'var(--warnink)' }}>MUFA ENGLISH CERTIFICATE</div>
             <h3>Level {c.level} — {LEVEL_INFO[c.level]?.name}</h3>
             <p className="muted">Awarded to {user.name} • Average score {c.avg}% • {c.lessonsCompleted ? `${c.lessonsCompleted} lessons completed` : ''} • {new Date(c.at).toLocaleDateString()}</p>
             <button className="btn btn-sm" onClick={() => onReport({ title: `Certificate — Level ${c.level}`, score: c.avg, rows: [['Level', `${c.level} — ${LEVEL_INFO[c.level]?.name}`], ['Average score', `${c.avg}%`], ['Lessons completed', c.lessonsCompleted ? `${c.lessonsCompleted} of 43` : '—'], ['Awarded', new Date(c.at).toLocaleDateString()]], strengths: [`Completed Level ${c.level} with an average of ${c.avg}%.`], improvements: ['Move on to the next level and keep your streak alive.'], tips: ['Speak every day — even five minutes counts.'] })}>📄 Print certificate</button>
@@ -1407,7 +1407,7 @@ export default function Home() {
       {miaCaption && <div className="main" style={{ paddingBottom: 0 }}><div className="notice" aria-live="polite"><b>Reham says:</b> {miaCaption}</div></div>}
       {announcements.map((a) => (
         <div key={a.id} className="main" style={{ paddingBottom: 0 }}>
-          <div className="notice" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' }} role="status">
+          <div className="notice" style={{ background: 'var(--okbg)', borderColor: '#a7f3d0', color: 'var(--okink)' }} role="status">
             <b>📣 Announcement{a.fromName ? ` from ${a.fromName}` : ''}:</b> {a.text}
             <button className="btn ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => dismissAnnouncement(a.id)}>Dismiss</button>
           </div>

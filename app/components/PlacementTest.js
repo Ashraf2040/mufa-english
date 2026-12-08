@@ -65,7 +65,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
     const nq = nextQuestion(kept, ptrs, o); if (!nq || kept.length >= maxQ(o)) return finish(kept); setCur(nq);
   };
   if (phase === 'card') return (
-    <div className="card" style={{ border: '2px solid #14b8a6', background: 'linear-gradient(150deg,#fff,#f0fdfa)' }}>
+    <div className="card" style={{ border: '2px solid var(--teal)', background: 'linear-gradient(150deg, var(--card), var(--tint))' }}>
       <h3 style={{ margin: '0 0 4px' }}>🎯 Find your level</h3>
       {saved ? (<p style={{ margin: '4px 0' }}>Your level: <b>{saved.level} · {LNAME[saved.level]}</b> <span className="muted">· {new Date(saved.at).toLocaleDateString()}</span></p>) : (<p className="muted" style={{ margin: '4px 0' }}>A short test (about 12 minutes) of grammar, vocabulary, reading, listening and speaking (speaking needs a microphone and a browser that can listen). It gets harder when you do well and easier when you struggle, then it sets your level from A1 to C1.</p>)}
       <button className="btn btn-sm" onClick={start} style={{ marginTop: 6 }}>{saved ? 'Retake the test' : 'Start the test'}</button>
