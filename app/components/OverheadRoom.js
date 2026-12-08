@@ -54,7 +54,7 @@ export default function OverheadRoom({ focus = 'carter', subject = '', phase = '
           <span className="chip">{subject}{phase ? ` · ${phase}` : ''} · Q{questionNo}/{totalQuestions}</span>
         </div>
         <div className="seat" style={{ top: 'calc(40px + 2%)' }} />
-        <div className={`ava ${speaking ? 'glow' : ''}`} style={{ top: 'calc(36px + 2%)', backgroundImage: 'url(/avatars/face512.png)', backgroundPosition: 'center 22%', overflow: 'hidden' }}><div ref={box} style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: on ? 'block' : 'none' }} /></div>
+        <div className={`ava ${speaking ? 'glow' : ''}`} style={{ top: 'calc(36px + 2%)', backgroundImage: 'url(/avatars/face512.png)', backgroundPosition: 'center 22%', overflow: 'hidden', transformOrigin: '50% 0', transform: on ? 'translateX(-50%) scale(1.9)' : 'translateX(-50%)', zIndex: on ? 6 : 1, transition: 'transform .45s ease' }}><div ref={box} style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: on ? 'block' : 'none' }} /></div>
         <div className="tag" style={{ top: 'calc(36px + 2% + var(--a) + 5px)' }}>Reham, HR interviewer</div>
         {speaking && <div className="waves" style={{ top: 'calc(36px + 2% + var(--a) * .45)', left: 'calc(50% + var(--a) * .62)', transform: 'none' }} aria-hidden="true"><i /><i style={{ animationDelay: '.15s' }} /><i style={{ animationDelay: '.3s' }} /><i style={{ animationDelay: '.45s' }} /></div>}
         <div className="desk" /><div className="paper" /><div className="cup" />
