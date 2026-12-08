@@ -5,7 +5,7 @@
 // report work unchanged.
 
 export const INTERVIEW_TYPES = [
-  { id: 'teaching', label: 'Teaching job', blurb: 'International school vacancy, with Ms. Carter from HR.', subjects: true },
+  { id: 'teaching', label: 'Teaching job', blurb: 'International school vacancy, with Reham from HR.', subjects: true },
   { id: 'scholarship', label: 'Scholarship', blurb: 'A scholarship committee interview for study abroad.' },
   { id: 'university', label: 'University admission', blurb: 'An admission interview for your dream university.' },
   { id: 'ielts', label: 'IELTS speaking', blurb: 'Parts 1, 2 and 3 of the real IELTS speaking test.' },
@@ -13,7 +13,7 @@ export const INTERVIEW_TYPES = [
 
 export const INTERVIEW_DIFFICULTIES = [
   { id: 'standard', label: 'Standard', blurb: '11 questions, a follow-up only when an answer is too short.' },
-  { id: 'challenging', label: 'Challenging', blurb: 'Ms. Carter asks a follow-up after EVERY answer and expects more detail.' },
+  { id: 'challenging', label: 'Challenging', blurb: 'Reham asks a follow-up after EVERY answer and expects more detail.' },
 ];
 
 const SCHOLARSHIP = [
@@ -60,7 +60,7 @@ const IELTS = [
 
 const BANKS = { scholarship: SCHOLARSHIP, university: UNIVERSITY, ielts: IELTS };
 
-// Follow-up lines Ms. Carter uses. Standard difficulty: only when an
+// Follow-up lines Reham uses. Standard difficulty: only when an
 // answer is too short or thin. Challenging: after EVERY answer.
 export const FOLLOW_UPS = [
   'Could you tell me a little more about that?',
@@ -89,10 +89,10 @@ export function interviewTitle(type, subject) {
 export function welcomeLine(type, first, title) {
   const t = title || 'the interview';
   const lines = {
-    teaching: `Welcome, ${first}! Please, have a seat. I am Ms. Carter from HR. Before we start — how are you today?`,
+    teaching: `Welcome, ${first}! Please, have a seat. I am Reham from HR. Before we start — how are you today?`,
     scholarship: `Welcome, ${first}. Please, sit down. We have read your application with great interest. How are you feeling today?`,
     university: `Hello ${first}, welcome! Come in, make yourself comfortable. How was your journey here today?`,
-    ielts: `Good afternoon. My name is Ms. Carter, and I am your examiner today. Can you tell me your full name, please?`,
+    ielts: `Good afternoon. My name is Reham, and I am your examiner today. Can you tell me your full name, please?`,
   };
   return lines[type] || lines.teaching;
 }

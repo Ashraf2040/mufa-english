@@ -20,7 +20,6 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { deviceCanDo3D } from './Mia3D';
-import CarterGLB from './CarterGLB';
 
 // Whiteboard: subject, phase and question number drawn onto a canvas
 // texture on the board itself, so the text always fits inside the
@@ -318,9 +317,21 @@ function OfficeScene({ subject, phase, questionNo, totalQuestions, focus, expres
           raised +0.35 so her head, shoulders and upper chest clear the
           desk — at the old height the desk hid everything but her head
           and she read as a tiny figure. */}
-      <group position={[0, 0.35, -1.25]}>
-        <CarterGLB expression={expression} />
-      </group>
+      {/* Reham, the interviewer, as her REAL photo (original, untinted)
+          on a framed panel behind the desk. Teal glow + sound waves
+          while she speaks. No 3D human figure. */}
+      <Html position={[0, 1.2, -1.25]} center zIndexRange={[10, 0]}>
+        <div style={{ width: 'min(175px, 44vw)', borderRadius: 14, overflow: 'hidden', background: '#fdf8f0', border: '4px solid #ffffff', boxShadow: focus === 'carter' ? '0 0 0 4px rgba(45,212,191,.95), 0 0 30px 6px rgba(45,212,191,.5)' : '0 10px 28px rgba(0,0,0,.3)', position: 'relative' }}>
+          <img src="/avatars/face512.png" alt="Reham, HR interviewer" style={{ width: '100%', display: 'block', animation: 'reham-breathe 4.6s ease-in-out infinite' }} />
+          <style>{`@keyframes reham-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } } @keyframes rw { 0%,100% { transform: scaleY(.5); } 50% { transform: scaleY(1.1); } }`}</style>
+          <div className="room-tag mia" style={{ position: 'static', transform: 'none', borderRadius: 0, textAlign: 'center', whiteSpace: 'normal' }}>Reham, HR interviewer</div>
+          {focus === 'carter' && (
+            <div style={{ position: 'absolute', left: 0, right: 0, top: 8, right: 8, left: 'auto', width: 'auto', padding: '4px 6px', borderRadius: 10, background: 'rgba(15,118,110,.8)', display: 'flex', gap: 4, justifyContent: 'center', alignItems: 'flex-end', height: 24 }} aria-hidden="true">
+              {[10, 18, 22, 15, 9].map((h, i) => <i key={i} style={{ width: 5, height: h, borderRadius: 3, background: '#5eead4', display: 'block', animation: `rw .9s ease-in-out ${i * 0.12}s infinite` }} />)}
+            </div>
+          )}
+        </div>
+      </Html>
       {/* Carter's chair (behind her, mostly hidden by the desk) */}
       <mesh position={[0, 0.28, -1.62]}><boxGeometry args={[0.55, 0.08, 0.5]} /><meshStandardMaterial color="#e2e8f0" /></mesh>
       <mesh position={[0, 0.55, -1.84]}><boxGeometry args={[0.55, 0.6, 0.07]} /><meshStandardMaterial color="#e2e8f0" /></mesh>
@@ -330,12 +341,6 @@ function OfficeScene({ subject, phase, questionNo, totalQuestions, focus, expres
           <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={0.9} />
         </mesh>
       )}
-      {/* Carter's name tag — no distanceFactor: it renders at its small
-          CSS size (11.5px / 10px on mobile) and fits at 390px instead
-          of being scaled up and clipped ("Carter — HR — sp..."). */}
-      <Html position={[0, 2.3, -1.25]} center zIndexRange={[10, 0]}>
-        <div className="room-tag mia">👩‍💼 Ms. Carter — HR{focus === 'carter' ? ' — speaking' : ''}</div>
-      </Html>
       {/* You, on the near side */}
       <YouSeat active={focus === 'candidate'} />
       <OrbitControls
@@ -358,7 +363,7 @@ export default function InterviewRoom3D({ subject = '', phase = '', questionNo =
   const [failed, setFailed] = useState(false);
   if (lite || !can3D || failed) return fallback;
   return (
-    <div className="room3d-wrap" role="img" aria-label="3D interview office: Ms. Carter sits opposite you at a desk">
+    <div className="room3d-wrap" role="img" aria-label="3D interview office: Reham sits opposite you at a desk">
       <Canvas
         shadows
         dpr={[1, 1.75]}
