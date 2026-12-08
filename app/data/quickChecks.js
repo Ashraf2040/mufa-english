@@ -1,6 +1,6 @@
 // Original quick-check questions. Built from the content data so the server and the browser
 // produce the exact same questions and answer positions (the server re-scores; scores are never trusted from the browser).
-import { SOUNDS } from './phonics44';
+import { SOUNDS, soundName } from './phonics44';
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function pick(rng, arr) { return arr[rng() % arr.length]; }
@@ -24,6 +24,14 @@ export function phonicsQuiz(sym) {
   qs.push(build('a' + sym, `Is /${sym}/ a voiced or a voiceless sound?`, s.voiced ? 'Voiced (throat vibrates)' : 'Voiceless (no vibration)', [s.voiced ? 'Voiceless (no vibration)' : 'Voiced (throat vibrates)']));
   qs.push(build('b' + sym, `Which description matches /${sym}/?`, s.mouth.key, three((o) => o.mouth.key)));
   qs.push(build('c' + sym, `Which tip is right for /${sym}/?`, s.mistake, three((o) => o.mistake)));
+  // name question: friendly name -> technical name (skip for plain letter names)
+  const nm = soundName(sym);
+  if (nm[0] && nm[0].length > 2) {
+    const names = SOUNDS.filter((x) => x.sym !== sym && x.group === s.group).map((x) => soundName(x.sym)[1]).filter((v) => v && v !== nm[1]);
+    const rng2 = seeded('d' + sym); const used = new Set(); const w = []; let g2 = 0;
+    while (w.length < 3 && g2++ < 200 && names.length) { const v = names[rng2() % names.length]; if (!used.has(v)) { used.add(v); w.push(v); } }
+    if (w.length === 3) qs.push(build('d' + sym, `"${nm[0]}" is the friendly name of /${sym}/. What is its technical name?`, nm[1], w));
+  }
   return qs;
 }
 export function getQuiz(kind, id) {

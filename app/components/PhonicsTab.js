@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo } from 'react';
-import { SOUNDS, GROUPS, COURSE_VIDEO } from '../data/phonics44';
+import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
@@ -34,6 +34,8 @@ export default function PhonicsTab({ progress, refresh }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 44, fontWeight: 800, fontFamily: 'Georgia,serif', color: '#10375c' }}>/{cur.sym}/</div>
             <div>
+              <div style={{ fontWeight: 800, fontSize: 18 }}>“{soundName(cur.sym)[0]}”</div>
+              <div className="muted" style={{ fontSize: 12 }}>{soundName(cur.sym)[1]}</div>
               <div style={{ fontWeight: 800 }}>{GROUPS.find((g) => g.id === cur.group).name.replace(/s$/, '')} · {cur.voiced ? 'voiced' : 'voiceless'}</div>
               <div className="muted" style={{ fontSize: 13 }}>{cur.voiced ? 'Your throat vibrates.' : 'No vibration in your throat.'}</div>
             </div>
@@ -77,8 +79,9 @@ export default function PhonicsTab({ progress, refresh }) {
           <h3 style={{ marginTop: 0 }}>{g.name} <span className="muted" style={{ fontWeight: 500 }}>({g.n})</span></h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(68px,1fr))', gap: 8 }}>
             {SOUNDS.filter((s) => s.group === g.id).map((s) => (
-              <button key={s.sym} onClick={() => setSel(s.sym)} style={{ minHeight: 64, borderRadius: 14, border: '2px solid ' + (s.voiced ? '#14b8a6' : '#f59e0b'), background: s.voiced ? '#ecfdfa' : '#fffbeb', fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: '#10375c' }} aria-label={`Sound ${s.sym}`}>
+              <button key={s.sym} onClick={() => setSel(s.sym)} style={{ minHeight: 78, borderRadius: 14, border: '2px solid ' + (s.voiced ? '#14b8a6' : '#f59e0b'), background: s.voiced ? '#ecfdfa' : '#fffbeb', fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: '#10375c' }} aria-label={`Sound ${s.sym}`}>
                 /{s.sym}/{typeof checks['phonics:' + s.sym] === 'number' && <span style={{ fontSize: 12, color: checks['phonics:' + s.sym] >= 70 ? '#15803d' : '#b45309' }}> ✓</span>}
+                <div style={{ fontFamily: 'Arial,sans-serif', fontSize: 11, fontWeight: 700, color: '#0f766e', lineHeight: 1.1 }}>{soundName(s.sym)[0]}</div>
                 <div style={{ fontFamily: 'inherit', fontSize: 11, fontWeight: 600, color: '#51606f' }}>{s.words[0]}</div>
               </button>
             ))}
