@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { GLEVELS, rulesFor, topicsFor } from '../data/grammar/index';
 import { getQuiz } from '../data/quickChecks';
 import { speak, unlockSpeech } from '../lib/speech';
@@ -10,6 +10,7 @@ const box = (bg, title, body) => (<div style={{ marginTop: 6, background: bg, bo
 export default function GrammarTab({ progress, refresh }) {
   const checks = (progress && progress.checks) || {};
   const [lv, setLv] = useState(progress?.placement?.level || 'A1');
+  useEffect(() => { if (progress?.placement?.level) setLv(progress.placement.level); }, [progress?.placement?.at]);
   const [open, setOpen] = useState(null);
   const rules = rulesFor(lv);
   const done = rules.filter((r) => typeof checks['grammar:' + r.id] === 'number').length;
