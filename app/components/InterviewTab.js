@@ -181,7 +181,16 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     stopRecording();
     const a0 = combineRef.current && combineRef.current.qi === qi ? combineRef.current.text + ' ' : '';
     recordAnswer(a0 + answer, answerVia, q, qi);
-    maybeFollowUp(qi, answer);
+    // Manual mode: honour the smart follow-up too — show Ms. Carter's
+    // probe, clear the box for the fuller answer, and let the combined
+    // re-score replace this entry (recordAnswer handles combineRef).
+    if (maybeFollowUp(qi, answer)) {
+      const fu = followUpFor(qi, difficultyRef.current === 'challenging');
+      setFollowUp({ text: fu });
+      setAnswer('');
+      setFeedback(null);
+      speak(fu);
+    }
   }
   // After an answer is scored: a thin answer earns one follow-up from
   // Ms. Carter. Challenging difficulty: every answer earns one.
