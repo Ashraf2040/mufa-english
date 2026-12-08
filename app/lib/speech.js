@@ -1,0 +1,69 @@
+let cachedVoices = [];
+let voicesTried = false;
+function pickEnglishVoice() {
+  const vs = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
+  const en = vs.filter((v) => /^en[-_]/i.test(v.lang || ''));
+  return en.find((v) => /en[-_]US/i.test(v.lang)) || en.find((v) => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+}
+function ttsError(msg) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-tts-error', { detail: msg }));
+}
+function miaSpeakingEvent(speaking, text, charIndex) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-mia-speaking', { detail: { speaking, text: text || '', charIndex } }));
+}
+export function speak(text, onEnd) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    ttsError('Audio is not supported in this browser, so I cannot read aloud.');
+    if (onEnd) setTimeout(onEnd, 0);
+    return false;
+  }
+  const doSpeak = () => {
+    const voice = pickEnglishVoice();
+    if (!voice) {
+      ttsError('No English voice was found on this device, so audio cannot play. Try another browser (Chrome works best) or check your device language settings.');
+      miaSpeakingEvent(false);
+      if (onEnd) setTimeout(onEnd, 0);
+      return false;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang || 'en-US';
+    u.rate = 0.9;
+    u.onend = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
+    u.onerror = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
+    u.onboundary = (e) => { if (typeof e.charIndex === 'number') miaSpeakingEvent(true, text, e.charIndex); };
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+    miaSpeakingEvent(true, text);
+    return true;
+  };
+  const haveVoices = window.speechSynthesis.getVoices().length > 0;
+  if (!haveVoices && !voicesTried) {
+    voicesTried = true;
+    let done = false;
+    const handler = () => { done = true; cachedVoices = window.speechSynthesis.getVoices(); window.speechSynthesis.removeEventListener('voiceschanged', handler); doSpeak(); };
+    window.speechSynthesis.addEventListener('voiceschanged', handler);
+    setTimeout(() => { if (!done) { window.speechSynthesis.removeEventListener('voiceschanged', handler); cachedVoices = window.speechSynthesis.getVoices(); doSpeak(); } }, 1500);
+    return true;
+  }
+  cachedVoices = window.speechSynthesis.getVoices();
+  return doSpeak();
+}
+export function stopSpeak() { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); miaSpeakingEvent(false); }
+export function getRecognizer() {
+  if (typeof window === 'undefined') return null;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.lang = 'en-US';
+  r.interimResults = false;
+  r.maxAlternatives = 1;
+  return r;
+}
+// Hands-free interview: is continuous speech recognition available?
+// Chrome on Android/desktop: yes. iPhone Safari: usually no — the
+// interview then falls back to typing / manual mode.
+export function srSupported() {
+  if (typeof window === 'undefined') return false;
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}

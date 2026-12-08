@@ -1,0 +1,1361 @@
+'use client';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+import { LEVELS, LEVEL_INFO, SKILLS, LESSONS, lessonsFor, PHONICS, SITUATIONS, CONVERSATIONS, COACH_QUESTIONS, PRON_STAGES, LIVE_TALKS, INTERVIEW_SUBJECTS, LIVE_TOPICS } from './data/content';
+import { BADGES, earnedBadges, weeklyGoal } from './lib/tokens';
+import { miaReplyFor } from './lib/mia';
+import { firstName, displaySpeaker } from './lib/personalize';
+import { cleanText } from './lib/safety';
+import RealCallRoom, { CreateRoomCard } from './components/RealCallRoom';
+import { MiaAvatar, InterviewScene } from './components/Avatar';
+import { Report } from './components/Report';
+const Mia3D = dynamic(() => import('./components/Mia3D'), { ssr: false, loading: () => <MiaAvatar size={84} /> });
+const MeetingRoom3D = dynamic(() => import('./components/MeetingRoom3D'), { ssr: false });
+import { assessAnswer } from './lib/assess';
+import { api } from './lib/api';
+import { humanError } from './lib/human-error';
+import { speak, stopSpeak, getRecognizer } from './lib/speech';
+import InterviewTab from './components/InterviewTab';
+
+function levelCompletion(progress, lv) {
+  const total = LESSONS.filter((l) => l.level === lv).length || 12;
+  const entries = Object.entries(progress?.lessons || {}).filter(([k]) => k.startsWith(lv + ':'));
+  const done = entries.length;
+  const qualifying = entries.filter(([, v]) => v >= 70).length;
+  const avg = entries.length ? Math.round(entries.reduce((a, [, v]) => a + v, 0) / entries.length) : 0;
+  return { done, total, qualifying, avg, pct: Math.round((done / total) * 100) };
+}
+function explanationFor(lesson, q) {
+  const correctText = q.options[q.answer];
+  const key = String(correctText).replace(/[^a-z0-9 ]/gi, '').split(/\s+/).filter((w) => w.length >= 3)[0];
+  const line = key && lesson.script.find((s) => s.text.toLowerCase().includes(key.toLowerCase()));
+  if (line) return `${line.who} says: “${line.text}”`;
+  return `The correct answer is “${correctText}”.`;
+}
+function youtubeId(url) {
+  const m = String(url).match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : null;
+}
+const TABS = [
+  { id: 'home', label: 'Home', ico: '🏠' },
+  { id: 'learn', label: 'Learn', ico: '📚' },
+  { id: 'coach', label: 'Coach', ico: '💬' },
+  { id: 'live', label: 'Live', ico: '🎙️' },
+  { id: 'groups', label: 'Groups', ico: '👥' },
+  { id: 'progress', label: 'Progress', ico: '📈' },
+  { id: 'interview', label: 'Interview', ico: '🎓' },
+];
+
+function AuthScreen({ onAuthed, storageError, lite3D }) {
+  const [mode, setMode] = useState('signin');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    setErr(''); setInfo(''); setBusy(true);
+    try {
+      const path = mode === 'signup' ? '/api/auth/signup' : '/api/auth/signin';
+      const body = mode === 'signup' ? { name, email, password } : { email, password };
+      const d = await api(path, { method: 'POST', body: JSON.stringify(body) });
+      onAuthed(d.user);
+    } catch (e2) { setErr(humanError(e2.message)); } finally { setBusy(false); }
+  }
+  async function submitSetPassword(e) {
+    e.preventDefault();
+    setErr(''); setInfo(''); setBusy(true);
+    try {
+      const d = await api('/api/auth/set-password', { method: 'POST', body: JSON.stringify({ email, password, confirmPassword }) });
+      onAuthed(d.user);
+    } catch (e2) { setErr(humanError(e2.message)); } finally { setBusy(false); }
+  }
+  async function submitForgot(e) {
+    e.preventDefault();
+    setErr(''); setInfo(''); setBusy(true);
+    try {
+      const d = await api('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+      setInfo(d.message || 'If an account exists for that email, a reset link would be sent. Email sending is not set up yet.');
+    } catch (e2) { setErr(humanError(e2.message)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="app">
+      <div className="topbar"><h1>MUFA <span>English</span></h1><div className="sub">Learn English with Reham — A1 to C1</div></div>
+      <div className="main">
+        <div className="card center">
+          <Mia3D size={110} lite={lite3D} />
+          <h2 style={{ marginTop: 8 }}>Hello, I&apos;m Reham!</h2>
+          <p className="muted">Your English coach. Lessons, speaking practice, live calls and real interviews — all in one place. Sign in to keep your progress, XP and certificates on every phone.</p>
+        </div>
+        {storageError && (
+          <div className="notice"><b>Storage is not configured yet.</b><br />This app saves accounts and progress in a private Vercel Blob store. The project owner needs to set <b>BLOB_STORE_ID</b> in the Vercel project settings and redeploy. You can still explore the lessons below, but sign-in and saving will not work until then.</div>
+        )}
+        <div className="card">
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            <button className={`btn ${mode === 'signin' ? '' : 'ghost'} btn-sm`} style={{ flex: 1 }} onClick={() => { setMode('signin'); setErr(''); setInfo(''); }}>Sign in</button>
+            <button className={`btn ${mode === 'signup' ? '' : 'ghost'} btn-sm`} style={{ flex: 1 }} onClick={() => { setMode('signup'); setErr(''); setInfo(''); }}>Sign up</button>
+          </div>
+          <form onSubmit={submit}>
+            {mode === 'signup' && (<><label>Your name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alex Brown" /></>)}
+            <label>Email</label>
+            <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+            <label>Password</label>
+            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" required />
+            {err && <div className="error">{err}</div>}
+            {info && <div className="notice">{info}</div>}
+            <button className="btn block" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create my account' : 'Sign in'}</button>
+          </form>
+          {mode === 'signin' && (
+            <p className="small center" style={{ marginTop: 12 }}>
+              <button className="btn ghost btn-sm" onClick={() => { setMode('forgot'); setErr(''); setInfo(''); }}>Forgot password? / Set a password for an old account</button>
+            </p>
+          )}
+          <p className="small center" style={{ marginTop: 12 }}>Your account keeps your progress, XP and certificates safe on every phone. Sign in with the email and password you created.</p>
+        </div>
+        {mode === 'forgot' && (
+          <div className="card">
+            <h3>🔑 Set a first password</h3>
+            <p className="muted">For accounts created with the old “Continue with Google” that have <b>no password yet</b>. Enter that Gmail address and choose a new password — your progress, XP and certificates stay exactly as they are. This only works if the account has no password yet: accounts that already have one are refused here, so nobody can take over your account this way.</p>
+            <form onSubmit={submitSetPassword}>
+              <label>Email</label>
+              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" required />
+              <label>New password</label>
+              <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" required />
+              <label>Confirm new password</label>
+              <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Type it again" required />
+              {err && <div className="error">{err}</div>}
+              <button className="btn block" disabled={busy}>{busy ? 'Please wait…' : 'Set my password & sign in'}</button>
+            </form>
+            <h3 style={{ marginTop: 18 }}>Forgot your password?</h3>
+            <p className="muted">If you already have a password and forgot it, request a reset below. <b>Please note: reset emails are not sent yet</b> — email delivery is not set up for MUFA English, so no email will arrive until an email provider is connected. A secure 1-hour reset link system is ready on the server for when that happens.</p>
+            <form onSubmit={submitForgot}>
+              <label>Email</label>
+              <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+              <button className="btn ghost block" disabled={busy}>{busy ? 'Please wait…' : 'Request a password reset'}</button>
+            </form>
+            {info && <div className="notice" style={{ marginTop: 10 }}>{info}</div>}
+            <p className="small center" style={{ marginTop: 12 }}><button className="btn ghost btn-sm" onClick={() => { setMode('signin'); setErr(''); setInfo(''); }}>← Back to sign in</button></p>
+          </div>
+        )}
+        <div className="card">
+          <h3>What&apos;s inside</h3>
+          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Pronunciation Level-Up<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Ms. Carter<br />• Certificates at 70%+ per level (30 of 43 lessons), printable reports</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
+  const first = firstName(user);
+  const [qi, setQi] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [answers, setAnswers] = useState([]);
+  const [finalResult, setFinalResult] = useState(null);
+  const [finished, setFinished] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState('');
+  const q = lesson.questions[qi];
+  function pick(i) {
+    if (picked !== null) return;
+    setPicked(i);
+    setAnswers((prev) => { const a = [...prev]; a[qi] = i; return a; });
+  }
+  function next() {
+    if (qi + 1 < lesson.questions.length) { setQi(qi + 1); setPicked(null); }
+    else {
+      const all = [...answers]; all[qi] = picked;
+      const correct = all.filter((a, idx) => a === lesson.questions[idx].answer).length;
+      const score = Math.round((correct / lesson.questions.length) * 100);
+      setFinalResult({ score, correct, total: lesson.questions.length, answers: all });
+      setFinished(true);
+      onDone({ score, correct, total: lesson.questions.length, answers: all });
+    }
+  }
+  function listenLine(text) {
+    const r = getRecognizer();
+    if (!r) { setHeard('Voice recognition is not available in this browser — please type your answer instead.'); return; }
+    setListening(true);
+    r.onresult = (e) => { setHeard(e.results[0][0].transcript); setListening(false); };
+    r.onerror = () => { setListening(false); setHeard('I could not hear you — try again, or type your answer.'); };
+    r.onend = () => setListening(false);
+    r.start();
+  }
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <Mia3D size={64} lite={lite3D} expression={finished && finalResult ? (finalResult.score >= 70 ? 'correct' : finalResult.score < 40 ? 'wrong' : 'smile') : 'smile'} />
+          <div>
+            <p style={{ margin: 0 }}><span className="pill">{lesson.level}</span><span className="pill">{lesson.skill}</span></p>
+            <h2 style={{ margin: '4px 0' }}>{lesson.title}</h2>
+          </div>
+        </div>
+        {!finished ? (
+          <>
+            <div className="script">
+              {lesson.script.map((s, i) => (
+                <div key={i} className={`bubble ${s.who === 'You' ? 'me' : 'them'}`}>
+                  <span className="who">{displaySpeaker(s.who, first)}</span>{s.text}
+                  <div style={{ marginTop: 6 }}><button className="btn soft btn-sm" onClick={() => speak(s.text)}>🔊 Listen</button></div>
+                </div>
+              ))}
+            </div>
+            <p className="small">💡 {lesson.tip}</p>
+            {(lesson.skill === 'Pronunciation' || lesson.skill === 'Real Life') && (
+              <div className="card" style={{ background: '#f0fdfa' }}>
+                <h3>🎤 Say it yourself</h3>
+                <p className="muted">Tap the microphone, {first}, and read the lines above out loud.</p>
+                <button className={`btn ${listening ? 'coral' : ''}`} onClick={() => listenLine(lesson.script[0]?.text || '')}>{listening ? '● Listening…' : '🎤 Speak'}</button>
+                {heard && <p className="muted" style={{ marginTop: 8 }}>You said: “{heard}”</p>}
+                <p className="small">No microphone? Read the lines aloud anyway — speaking out loud is the practice.</p>
+              </div>
+            )}
+            <h3>Check your understanding</h3>
+            <p><b>Q{qi + 1}.</b> {q.q}</p>
+            {q.options.map((o, i) => (
+              <button key={i} disabled={picked !== null} onClick={() => pick(i)}
+                className={`quiz-opt ${picked === i ? (i === q.answer ? 'right' : 'wrong') : ''} ${picked !== null && i === q.answer ? 'right' : ''}`}>{o}</button>
+            ))}
+            {picked !== null && (
+              <div className={picked === q.answer ? 'success' : 'error'}>
+                {picked === q.answer ? '✅ Correct! ' : '❌ Not quite. '}
+                {explanationFor(lesson, q)}
+              </div>
+            )}
+            {picked !== null && <button className="btn block" onClick={next}>{qi + 1 < lesson.questions.length ? 'Next question' : 'Finish lesson'}</button>}
+          </>
+        ) : (
+          <div className="center">
+            <div style={{ fontSize: 44 }}>🎉</div>
+            <h2>Lesson complete!</h2>
+            <p className="muted">You answered {finalResult?.correct ?? 0} of {finalResult?.total ?? lesson.questions.length} correctly.</p>
+            <p style={{ fontSize: 34, fontWeight: 900, color: '#0f766e' }}>{finalResult?.score ?? 0} / 100</p>
+            <p className="muted">{(finalResult?.score ?? 0) >= 70 ? 'Great understanding — well done!' : (finalResult?.score ?? 0) >= 40 ? 'Good effort — listen to the scene again and retake the questions to improve.' : 'Keep practising — listen to the scene again, then retake the questions.'}</p>
+            <button className="btn block" onClick={() => onReport(finalResult?.score ?? 0)}>📄 View / Print Report</button>
+            <button className="btn ghost block" style={{ marginTop: 8 }} onClick={onClose}>Back to lessons</button>
+          </div>
+        )}
+        <button className="btn ghost btn-sm no-print" style={{ marginTop: 12 }} onClick={onClose}>Close</button>
+      </div>
+    </div>
+  );
+}
+
+function LearnTab({ user, progress, refresh, onReport, lite3D }) {
+  const [level, setLevel] = useState('A1');
+  const [skill, setSkill] = useState('Listening');
+  const [lesson, setLesson] = useState(null);
+  const [letter, setLetter] = useState(PHONICS[0]);
+  const [heard, setHeard] = useState('');
+  const [listening, setListening] = useState(false);
+  const lessons = lessonsFor(level, skill);
+  const levelAvg = (lv) => levelCompletion(progress, lv).pct;
+  async function saveLesson(result) {
+    try {
+      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'lesson', level, skill, score: result.score, detail: { lessonId: lesson.id, title: lesson.title, answers: result.answers, correct: result.correct, total: result.total } }) });
+      refresh();
+    } catch (e) { /* offline/storage error: score still shown locally */ }
+  }
+  function tryPhonics() {
+    const r = getRecognizer();
+    if (!r) { setHeard('Voice recognition is not available here — say the word aloud and tap “I said it!” below.'); return; }
+    setListening(true);
+    r.onresult = (e) => {
+      const t = e.results[0][0].transcript.toLowerCase();
+      setHeard(t.includes(letter.word) ? `Excellent! I heard “${t}” — that includes “${letter.word}”. +10 XP!` : `I heard “${t}”. Try again — the word is “${letter.word}”.`);
+      setListening(false);
+    };
+    r.onerror = () => { setListening(false); setHeard('I could not hear you — try again.'); };
+    r.onend = () => setListening(false);
+    r.start();
+  }
+  return (
+    <div>
+      <h2 style={{ margin: '4px 0 10px' }}>Learn — pick your level</h2>
+      <div className="level-grid">
+        {LEVELS.map((lv) => {
+          const comp = levelCompletion(progress, lv);
+          return (
+            <button key={lv} className={`level-card ${level === lv ? 'sel' : ''}`} onClick={() => setLevel(lv)}>
+              <b>{lv}</b> <span className="lname">{LEVEL_INFO[lv].name}</span>
+              <div className="muted" style={{ fontSize: 12.5 }}>{LEVEL_INFO[lv].desc}</div>
+              <div className="bar"><i style={{ width: `${comp.pct}%` }} /></div>
+              <div className="small">{comp.done}/{comp.total} lessons • {comp.pct}% complete • avg {comp.avg}%</div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="card" style={{ marginTop: 14 }}>
+        <h3>{level} — {LEVEL_INFO[level].name}</h3>
+        <div className="skill-grid">
+          {SKILLS.map((s) => (
+            <button key={s} className={`skill-btn ${skill === s ? 'sel' : ''}`} onClick={() => setSkill(s)}>
+              {s === 'Listening' ? '🎧' : s === 'Reading' ? '📖' : s === 'Pronunciation' ? '🗣️' : s === 'Grammar' ? '✏️' : s === 'Phonics' ? '🔤' : '🎭'} {s}
+            </button>
+          ))}
+        </div>
+        {skill === 'Phonics' ? (
+          <div style={{ marginTop: 12 }}>
+            <h3>Phonics A–Z — tap a letter</h3>
+            <div className="phonics-grid">
+              {PHONICS.map((p) => (
+                <button key={p.letter} className={`phonics-btn ${letter.letter === p.letter ? 'sel' : ''}`} onClick={() => { setLetter(p); speak(`${p.letter}. ${p.word}. ${p.sentence}`); }}>{p.letter}</button>
+              ))}
+            </div>
+            <div className="card" style={{ background: '#f0fdfa', marginTop: 12 }}>
+              <h2 style={{ fontSize: 30 }}>{letter.letter} — {letter.word}</h2>
+              <p className="muted">Sound: <b>{letter.sound}</b></p>
+              <p>“{letter.sentence}”</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-sm" onClick={() => speak(`${letter.letter}. ${letter.word}. ${letter.sentence}`)}>🔊 Hear it</button>
+                <button className="btn coral btn-sm" onClick={tryPhonics}>{listening ? '● Listening…' : '🎤 Say the word'}</button>
+              </div>
+              {heard && <p className="muted" style={{ marginTop: 8 }}>{heard}</p>}
+            </div>
+          </div>
+        ) : skill === 'Real Life' ? (
+          <div style={{ marginTop: 12 }}>
+            <h3>Real Life — 4 situations + {CONVERSATIONS[level].length} conversations at {level}</h3>
+            <p className="small">Conversation scenarios from the new lesson batches — tap Play to hear them, then act them out yourself.</p>
+            {CONVERSATIONS[level].map((c) => (
+              <div key={c.id} className="lesson-row">
+                <div><b>{c.title}</b><div className="small">{c.lines.length} lines • Task: {c.task}</div></div>
+                <button className="btn btn-sm" onClick={() => speak(c.lines.map((l) => l.text).join(' '))}>🔊 Play</button>
+              </div>
+            ))}
+            <h3 style={{ marginTop: 14 }}>Situations</h3>
+            {SITUATIONS[level].map((s, i) => (
+              <div key={i} className="lesson-row">
+                <div><b>{s.title}</b><div className="small">Task: {s.task}</div></div>
+                <button className="btn btn-sm" onClick={() => speak(s.lines.map((l) => l.text).join(' '))}>🔊 Play</button>
+              </div>
+            ))}
+            <p className="small">Open a Real Life lesson below to role-play both situations with Reham.</p>
+          </div>
+        ) : null}
+        <div style={{ marginTop: 12 }}>
+          {lessons.map((l) => {
+            const key = `${level}:${skill}:${l.id}`;
+            const sc = progress?.lessons?.[key];
+            return (
+              <div key={l.id} className="lesson-row">
+                <div><b>{l.title}</b><div className="small">{l.skill} • {l.questions.length} questions</div></div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  {sc !== undefined && <span className="score">{sc}/100</span>}
+                  <button className="btn btn-sm" onClick={() => setLesson(l)}>▶ Play</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {lesson && (
+        <LessonPlayer lesson={lesson} user={user} lite3D={lite3D} onDone={saveLesson} onClose={() => setLesson(null)}
+          onReport={(score) => onReport({
+            title: `Lesson Report — ${lesson.title}`,
+            score,
+            rows: [['Level', lesson.level], ['Skill', lesson.skill], ['Lesson', lesson.title], ['Score', `${score} / 100`]],
+            strengths: score >= 70 ? ['Great understanding of the lesson.', 'Good listening and reading focus.'] : ['You finished the lesson — well done for practising.'],
+            improvements: score >= 70 ? ['Try the next lesson to keep your streak going.'] : ['Listen to the scene again, then retake the questions.'],
+            tips: [lesson.tip, 'Practise a little every day — 10 minutes beats one long session.'],
+          })} />
+      )}
+    </div>
+  );
+}
+
+function HomeTab({ user, progress, goTab, lite3D }) {
+  const first = firstName(user);
+  const totalLessons = LESSONS.length;
+  const done = Object.keys(progress?.lessons || {}).length;
+  const goal = weeklyGoal(progress);
+  const [onboard, setOnboard] = useState(null);
+  const [draft, setDraft] = useState(null);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('mufa-onboard') !== '1') setOnboard(0);
+      const d = window.localStorage.getItem('mufa-interview-draft');
+      if (d) setDraft(JSON.parse(d));
+    } catch (e) {}
+  }, []);
+  const ONBOARD = [
+    { t: 'Meet Reham', d: 'Reham is your English coach. She speaks, listens and gives you tips. Tap “Hear Reham” anywhere to hear her voice.' },
+    { t: 'Pick your level', d: 'Start at A1 if English is new, or pick the level that feels right. You can change it any time in the Learn tab.' },
+    { t: 'Try one 2-minute lesson', d: 'Open Learn, pick a lesson, listen to the scene and answer 3 quick questions. That is a whole lesson — well done!' },
+  ];
+  return (
+    <div>
+      {onboard !== null && (
+        <div className="card" style={{ borderColor: '#0f766e' }}>
+          <h2>Welcome! Step {onboard + 1} of 3 — {ONBOARD[onboard].t}</h2>
+          <p className="muted">{ONBOARD[onboard].d}</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {onboard < 2 ? <button className="btn btn-sm" onClick={() => setOnboard(onboard + 1)}>Next →</button> : <button className="btn btn-sm" onClick={() => { try { window.localStorage.setItem('mufa-onboard', '1'); } catch (e) {} setOnboard(null); goTab('learn'); }}>Try a lesson →</button>}
+            <button className="btn ghost btn-sm" onClick={() => setOnboard(null)}>Skip tour</button>
+            <button className="btn ghost btn-sm" onClick={() => { try { window.localStorage.setItem('mufa-onboard', '1'); } catch (e) {} setOnboard(null); }}>Do not show again</button>
+          </div>
+        </div>
+      )}
+      {draft && (
+        <div className="card" style={{ borderColor: '#f59e0b' }}>
+          <h2>🎓 Continue your interview</h2>
+          <p className="muted">You stopped at question {(draft.qi || 0) + 1} of 11 — {INTERVIEW_SUBJECTS.includes(draft.subject) ? draft.subject : 'Science'}. Your answers so far are saved.</p>
+          <button className="btn block" onClick={() => goTab('interview')}>Continue where you stopped →</button>
+        </div>
+      )}
+      {user.role === 'admin' && (
+        <div className="card" style={{ borderColor: '#0f766e' }}>
+          <h2>⭐ Admin dashboard</h2>
+          <p className="muted">You are signed in as an admin. See all users, send announcements, and review group reports.</p>
+          <a className="btn block" style={{ textDecoration: 'none', textAlign: 'center' }} href="/admin">Open admin dashboard →</a>
+        </div>
+      )}
+      <div className="card">
+        <h2>Your week, gently</h2>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label={`Weekly goal: ${goal.done} of ${goal.target} lessons done`}>
+            <circle cx="36" cy="36" r="30" fill="none" stroke="#e2e8f0" strokeWidth="8" />
+            <circle cx="36" cy="36" r="30" fill="none" stroke="#0f766e" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(goal.done / goal.target) * 188.5} 188.5`} transform="rotate(-90 36 36)" />
+            <text x="36" y="41" textAnchor="middle" fontSize="15" fontWeight="800" fill="#0f766e">{goal.done}/{goal.target}</text>
+          </svg>
+          <p className="muted" style={{ margin: 0 }}>{goal.done >= goal.target ? 'Weekly goal done — lovely work! A little rest is fine too.' : `Weekly goal: ${goal.done} of ${goal.target} lessons. ${goal.remaining === 1 ? 'One more when you feel like it — no rush.' : 'A little each day is plenty.'}`}</p>
+        </div>
+      </div>
+      <div className="card">
+        <div className="avatar-wrap">
+          <Mia3D size={84} lite={lite3D} />
+          <div>
+            <h2 style={{ margin: 0 }}>Hi {first}! 👋</h2>
+            <p className="muted" style={{ margin: '4px 0' }}>Ready to practise today? Your streak is <b>{progress?.streak || 0} day{(progress?.streak || 0) === 1 ? '' : 's'}</b>.</p>
+          </div>
+        </div>
+        <div className="stat-grid">
+          <div className="stat"><b>{progress?.xp || 0}</b><span>XP</span></div>
+          <div className="stat"><b>{progress?.streak || 0} 🔥</b><span>Day streak</span></div>
+          <div className="stat"><b>{done}/{totalLessons}</b><span>Lessons</span></div>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Your levels</h2>
+        <p className="muted">All five levels, A1 to C1 — tap one to start learning.</p>
+        <div className="level-grid">
+          {LEVELS.map((lv) => {
+            const comp = levelCompletion(progress, lv);
+            return (
+              <button key={lv} className="level-card" onClick={() => goTab('learn')}>
+                <b>{lv}</b> <span className="lname">{LEVEL_INFO[lv].name}</span>
+                <div className="bar"><i style={{ width: `${comp.pct}%` }} /></div>
+                <div className="small">{comp.done}/{comp.total} lessons · avg {comp.avg}%</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="card" style={{ borderColor: '#f59e0b' }}>
+        <h2>🎓 Interview Practice</h2>
+        <p className="muted">Teacher interview at an international school — with Ms. Carter, the HR interviewer. Pick a subject, answer 11 questions by voice or typing, get scores and a printable report.</p>
+        <button className="btn coral block" onClick={() => goTab('interview')}>Start your interview →</button>
+      </div>
+      <div className="card">
+        <h2>Today with Reham</h2>
+        <p className="muted">Ready when you are, {first} — one question, one stage, one chat.</p>
+        <p className="muted">• Answer one Coach question (Coach tab)<br />• Finish one Pronunciation Level-Up stage<br />• Join a Live Talk conversation (Live tab)</p>
+        <button className="btn block" onClick={() => goTab('coach')}>Talk to Reham →</button>
+      </div>
+    </div>
+  );
+}
+
+function CoachTab({ user, progress, refresh, onReport, lite3D }) {
+  const first = firstName(user);
+  const [level, setLevel] = useState('B1');
+  const [qi, setQi] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [answerVia, setAnswerVia] = useState('typed');
+  const [answerConf, setAnswerConf] = useState(null);
+  const [listening, setListening] = useState(false);
+  const [result, setResult] = useState(null);
+  const [coachErr, setCoachErr] = useState('');
+  const [stage, setStage] = useState(1);
+  const [stageHeard, setStageHeard] = useState('');
+  const [stageScore, setStageScore] = useState(null);
+  const q = COACH_QUESTIONS[level][qi];
+  const st = PRON_STAGES[stage - 1];
+  const best = progress?.pronStages || {};
+  function record(setText) {
+    const r = getRecognizer();
+    if (!r) { setText('Voice recognition is not available in this browser — please type your answer.'); return; }
+    setListening(true);
+    r.onresult = (e) => { setText(e.results[0][0].transcript); setAnswerVia('voice'); setAnswerConf(typeof e.results[0][0].confidence === 'number' ? e.results[0][0].confidence : null); setListening(false); };
+    r.onerror = () => { setListening(false); };
+    r.onend = () => setListening(false);
+    r.start();
+  }
+  async function assess() {
+    if (!answer.trim()) { setCoachErr('Type or say your answer first.'); return; }
+    setCoachErr('');
+    const a = assessAnswer(answer, q.q, q.model, answerVia, answerConf);
+    setResult(a);
+    try {
+      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'coach', level, skill: 'Speaking', score: a.overall, detail: { question: q.q, model: q.model, answer: answer.slice(0, 500), via: answerVia, confidence: answerConf, cefr: a.cefr } }) });
+      refresh();
+    } catch (e) {}
+  }
+  function tryStage() {
+    const r = getRecognizer();
+    if (!r) { setStageHeard('Voice recognition is not available — read the sentence aloud three times, then tap “I practised it”.'); return; }
+    setListening(true);
+    r.onresult = async (e) => {
+      const transcript = e.results[0][0].transcript;
+      setStageHeard(`I heard: “${transcript}”`);
+      setListening(false);
+      try {
+        const d = await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'pron', level, skill: 'Pronunciation', score: 0, detail: { stage, transcript } }) });
+        setStageScore(d.score);
+        refresh();
+      } catch (e2) {
+        setStageScore(null);
+        setStageHeard(`I heard: “${transcript}” — ${humanError(e2.message)}`);
+      }
+    };
+    r.onerror = () => setListening(false);
+    r.onend = () => setListening(false);
+    r.start();
+  }
+  return (
+    <div>
+      <div className="card">
+        <div className="avatar-wrap">
+          <Mia3D size={76} lite={lite3D} expression={result ? (result.overall >= 90 ? 'celebrate' : result.overall >= 70 ? 'correct' : result.overall < 40 ? 'wrong' : 'smile') : 'smile'} />
+          <div><h2 style={{ margin: 0 }}>Coach Reham</h2><p className="muted" style={{ margin: '4px 0' }}>Answer my questions by voice or typing, {first}. I will assess your pronunciation, fluency, grammar and vocabulary — and estimate your level.</p></div>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+          {LEVELS.map((lv) => (<button key={lv} className={`btn btn-sm ${level === lv ? '' : 'ghost'}`} onClick={() => { setLevel(lv); setQi(0); setResult(null); setAnswer(''); }}>{lv}</button>))}
+        </div>
+        <h3 style={{ marginTop: 14 }}>Question {qi + 1} of 5 in this session — {level} (25-question bank)</h3>
+        <p style={{ fontSize: 16, fontWeight: 700 }}>{q.q}</p>
+        <button className="btn soft btn-sm" onClick={() => speak(q.q)}>🔊 Hear the question</button>
+        <textarea className="textarea" rows={3} value={answer} onChange={(e) => { setAnswer(e.target.value); setAnswerVia('typed'); setAnswerConf(null); }} placeholder="Type your answer here, or tap the microphone…" />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn coral" onClick={() => record(setAnswer)}>{listening ? '● Listening…' : '🎤 Answer by voice'}</button>
+          <button className="btn" onClick={assess}>Get Reham&apos;s assessment</button>
+        </div>
+        {coachErr && <div className="error">{coachErr}</div>}
+        {result && (
+          <div style={{ marginTop: 14 }}>
+            <h3>Reham&apos;s assessment for {first} — {result.overall}/100 • Estimated level: {result.cefr}{result.rough ? ' (rough estimate — typed answer)' : ''}</h3>
+            {result.gibberish && <div className="error">That answer did not read as English, so it scored near 0. Try 2–3 real sentences about the question.</div>}
+            {result.pronunciation === null ? (
+              <p className="small">Pronunciation is not assessed for typed answers — it is only assessed from real speech. Answer by voice to get a pronunciation score.</p>
+            ) : null}
+            {[['Pronunciation', result.pronunciation], ['Fluency', result.fluency], ['Grammar', result.grammar], ['Vocabulary', result.vocabulary]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
+              <div key={lbl} className="meter-row"><span className="lbl">{lbl}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
+            ))}
+            <p className="muted"><b>Model answer:</b> “{q.model}”</p>
+            <button className="btn soft btn-sm" onClick={() => speak(q.model)}>🔊 Hear the model answer</button>
+            <ul>{result.tips.map((t, i) => <li key={i} className="small">{t}</li>)}</ul>
+            <p className="small">Reham&apos;s tip for {first}: {q.tip}</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-sm" onClick={() => onReport({ title: 'Reham Coach Assessment', score: result.overall, rows: [['Level', level], ['Question', q.q], ['Your answer', answer.slice(0, 200)], ['Overall', `${result.overall} / 100`], ['Estimated CEFR', `${result.cefr}${result.rough ? ' (rough — typed answer)' : ''}`], ['Pronunciation', result.pronunciation === null ? 'Not assessed (typed answer)' : `${result.pronunciation} / 100`], ['Fluency', result.fluency], ['Grammar', result.grammar], ['Vocabulary', result.vocabulary]], strengths: result.overall >= 70 ? ['You answered in full sentences.'] : ['You tried the question — that is how speaking improves.'], improvements: result.tips.slice(0, 2), tips: result.tips })}>📄 Print report</button>
+              <button className="btn ghost btn-sm" onClick={() => { setQi((qi + 1) % 5); setResult(null); setAnswer(''); setAnswerVia('typed'); setAnswerConf(null); setCoachErr(''); }}>Next question →</button>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="card">
+        <h2>🗣️ Pronunciation Level-Up — 5 stages</h2>
+        <p className="muted">Score 70+ to unlock the next stage. Your best scores are saved.</p>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {PRON_STAGES.map((s) => {
+            const unlocked = s.stage === 1 || (best[String(s.stage - 1)] || 0) >= 70;
+            return (
+              <button key={s.stage} disabled={!unlocked} className={`btn btn-sm ${stage === s.stage ? '' : 'ghost'}`} onClick={() => { setStage(s.stage); setStageScore(null); setStageHeard(''); }}>
+                Stage {s.stage} {best[String(s.stage)] ? `• ${best[String(s.stage)]}` : unlocked ? '' : '🔒'}
+              </button>
+            );
+          })}
+        </div>
+        <h3 style={{ marginTop: 12 }}>Stage {st.stage}: {st.title}</h3>
+        <p className="muted">Focus: {st.focus}</p>
+        <p style={{ fontSize: 16, fontWeight: 600 }}>“{st.text}”</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-sm" onClick={() => speak(st.text)}>🔊 Hear Reham</button>
+          <button className="btn coral btn-sm" onClick={tryStage}>{listening ? '● Listening…' : '🎤 Say it & get scored'}</button>
+        </div>
+        {stageHeard && <p className="muted" style={{ marginTop: 8 }}>{stageHeard}</p>}
+        {stageScore !== null && (
+          <div style={{ marginTop: 10 }}>
+            <p style={{ fontSize: 22, fontWeight: 900, color: stageScore >= 70 ? '#0f766e' : '#e11d48' }}>{stageScore} / 100 — {stageScore >= 70 ? '🎉 Stage passed! Next stage unlocked.' : 'Keep practising — listen again and try once more.'}</p>
+            <p className="small">💡 {st.tip}</p>
+            <button className="btn btn-sm" onClick={() => onReport({ title: `Pronunciation Level-Up — Stage ${st.stage}`, score: stageScore, rows: [['Stage', `${st.stage} — ${st.title}`], ['Score', `${stageScore} / 100`], ['Best score', `${best[String(stage)] || stageScore} / 100`], ['Result', stageScore >= 70 ? 'Passed' : 'Keep practising']], strengths: stageScore >= 70 ? ['Clear sounds and good rhythm.'] : ['You practised out loud — that is how pronunciation improves.'], improvements: stageScore >= 70 ? ['Try the next stage.'] : ['Listen to Reham, then repeat slowly.'], tips: [st.tip] })}>📄 Print report</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
+  const first = firstName(user);
+  const [talk, setTalk] = useState(null);
+  const [lineIdx, setLineIdx] = useState(0);
+  const [heard, setHeard] = useState('');
+  const [talkText, setTalkText] = useState('');
+  const [answeredLines, setAnsweredLines] = useState([]);
+  const [listening, setListening] = useState(false);
+  const [talkDone, setTalkDone] = useState(false);
+  const [talkResult, setTalkResult] = useState(null);
+  const [lineFeedback, setLineFeedback] = useState(null);
+  const [talkErr, setTalkErr] = useState('');
+  const [groupId, setGroupId] = useState('');
+  const [topic, setTopic] = useState(LIVE_TOPICS[0]);
+  const [inCall, setInCall] = useState(false);
+  const [micOn, setMicOn] = useState(true);
+  const [speaking, setSpeaking] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const [chat, setChat] = useState([]);
+  const [chatText, setChatText] = useState('');
+  const [meters, setMeters] = useState(null);
+  const [callResult, setCallResult] = useState(null);
+  const [callPosted, setCallPosted] = useState(false);
+  const [callNote, setCallNote] = useState('');
+  const prevReplyRef = useRef('');
+  const [realActive, setRealActive] = useState(null);
+  const [realJoinCode, setRealJoinCode] = useState('');
+  const [realJoinName, setRealJoinName] = useState(user.name || '');
+  const line = talk ? talk.lines[lineIdx] : null;
+  const youLines = talk ? talk.lines.filter((l) => l.who === 'You').length : 0;
+
+  function recordLine(setText) {
+    const r = getRecognizer();
+    if (!r) { setText('Voice recognition is not available — type your line instead.'); return; }
+    setListening(true);
+    r.onresult = (e) => { setText(e.results[0][0].transcript); setListening(false); };
+    r.onerror = () => { setListening(false); };
+    r.onend = () => setListening(false);
+    r.start();
+  }
+  function applyAssessment(a, wasVoice) {
+    setMeters((m) => {
+      const base = m || { grammar: 0, vocabulary: 0, fluency: 0, participation: 0 };
+      const n = (base._n || 0) + 1;
+      const avg = (old, val) => Math.round(((old || 0) * (n - 1) + val) / n);
+      const next = {
+        ...base,
+        grammar: avg(base.grammar, a.grammar),
+        vocabulary: avg(base.vocabulary, a.vocabulary),
+        fluency: avg(base.fluency, a.fluency),
+        participation: Math.min(100, (base.participation || 0) + 12),
+        _n: n,
+      };
+      if (wasVoice && typeof a.pronunciation === 'number') next.pronunciation = avg(base.pronunciation, a.pronunciation);
+      return next;
+    });
+  }
+  function miaReply(text) {
+    const reply = miaReplyFor(text, prevReplyRef.current, first);
+    prevReplyRef.current = reply;
+    setChat((c) => [...c, { who: 'Reham', text: reply }]);
+  }
+  function sendChatLine() {
+    if (!chatText.trim()) return;
+    const filtered = cleanText(chatText);
+    if (filtered.flagged) setCallNote('Some words were replaced with *** to keep the chat kind and safe. Personal details (phone, email, links) are never shared here.');
+    const text = filtered.text;
+    setChat((c) => [...c, { who: 'You', text }]);
+    setChatText('');
+    const a = assessAnswer(text, topic, '', 'typed');
+    if (!a.gibberish) applyAssessment(a, false);
+    setTimeout(() => miaReply(text), 600);
+  }
+  function speakInCall() {
+    if (!micOn) return;
+    const r = getRecognizer();
+    if (!r) { setCallNote('Voice recognition is not available in this browser — type in the chat below and Reham will reply and assess your typed lines.'); return; }
+    setSpeaking(true);
+    r.onresult = (e) => {
+      const t = e.results[0][0].transcript;
+      const conf = typeof e.results[0][0].confidence === 'number' ? e.results[0][0].confidence : null;
+      setChat((c) => [...c, { who: 'You (spoken)', text: t }]);
+      const a = assessAnswer(t, topic, '', 'voice', conf);
+      if (!a.gibberish) applyAssessment(a, true);
+      setSpeaking(false);
+      setTimeout(() => miaReply(t), 600);
+    };
+    r.onerror = () => { setSpeaking(false); setCallNote('I could not hear you — try again, or type in the chat below.'); };
+    r.onend = () => setSpeaking(false);
+    r.start();
+  }
+  async function finishTalk(answeredOverride) {
+    const answered = (answeredOverride || answeredLines).length;
+    const score = youLines ? Math.round((answered / youLines) * 100) : 0;
+    setTalkResult({ score, answered, total: youLines });
+    setTalkDone(true);
+    try {
+      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'live', level: null, skill: 'Speaking', score, detail: { topic: talk.title, answered, total: youLines } }) });
+      refresh();
+    } catch (e) {}
+  }
+  async function endCall() {
+    if (!meters) {
+      setInCall(false); setSpeaking(false);
+      setCallResult({ noData: true, topic, at: new Date().toISOString() });
+      return;
+    }
+    const entries = Object.entries(meters).filter(([k, v]) => k !== '_n' && typeof v === 'number');
+    const scores = Object.fromEntries(entries);
+    const overall = Math.round(entries.reduce((a, [, v]) => a + v, 0) / Math.max(1, entries.length));
+    const feedback = overall >= 70 ? 'Wonderful speaking! You kept the conversation going and used good vocabulary. Keep it up!' : 'Good effort! You took part and tried new words. Practise the topic prompts again and speak a little more next time.';
+    setInCall(false); setSpeaking(false);
+    try {
+      const d = await api('/api/live/end', { method: 'POST', body: JSON.stringify({ groupId: groupId || null, topic, scores, feedback }) });
+      setCallResult({ ...d.session, feedback });
+      setCallPosted(!!d.posted);
+      refresh();
+    } catch (e) {
+      setCallResult({ topic, groupId, scores, overall, feedback, at: new Date().toISOString() });
+      setCallPosted(false);
+    }
+  }
+  const group = groups.find((g) => g.id === groupId);
+  const callTiles = (
+    <div>
+      <div className="tile on"><span className={`dot ${speaking ? 'live' : ''}`} />🎙️ You {speaking ? '(speaking…)' : ''}</div>
+      <div className="tile on"><span className="dot live" />👩‍🏫 Reham — host</div>
+      {(group?.members || []).slice(0, 3).map((m, i) => <div key={i} className="tile"><span className="dot" />👤 Member {i + 1}</div>)}
+    </div>
+  );
+  return (
+    <div>
+      {realActive ? (
+        <RealCallRoom code={realActive.code} name={realActive.name} isHost={realActive.isHost} video={realActive.video} onLeave={() => setRealActive(null)} />
+      ) : (
+        <>
+          <CreateRoomCard userName={user.name} />
+          <div className="card">
+            <h2>Join a friend&apos;s room</h2>
+            <p className="muted">Ask your friend for their 6-letter room code.</p>
+            <label>Room code</label>
+            <input className="input" value={realJoinCode} onChange={(e) => setRealJoinCode(e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ''))} placeholder="e.g. K7M2QX" maxLength={6} />
+            <label>Your name</label>
+            <input className="input" value={realJoinName} onChange={(e) => setRealJoinName(e.target.value)} placeholder="Your name" />
+            <button className="btn block" disabled={realJoinCode.length !== 6} onClick={() => setRealActive({ code: realJoinCode, name: realJoinName || 'Student', isHost: false, video: true })}>Join the call →</button>
+          </div>
+        </>
+      )}
+      <div className="card">
+        <h2>🎙️ Live Talk — real-time voice conversations</h2>
+        <p className="muted">Practise a full conversation, line by line, with per-line coaching. Speak or type each of your lines.</p>
+        <div className="skill-grid">
+          {LIVE_TALKS.map((t) => (
+            <button key={t.id} className="skill-btn" onClick={() => { setTalk(t); setLineIdx(0); setTalkDone(false); setHeard(''); setTalkText(''); setAnsweredLines([]); setTalkResult(null); setLineFeedback(null); setTalkErr(''); }}>🎙️ {t.title}<div className="small">{t.place}</div></button>
+          ))}
+        </div>
+        {talk && !talkDone && line && (
+          <div style={{ marginTop: 12 }}>
+            <h3>{talk.title} — line {lineIdx + 1} of {talk.lines.length}</h3>
+            <div className="script">
+              <div className={`bubble ${line.who === 'You' ? 'me' : 'them'}`}><span className="who">{displaySpeaker(line.who, first)}</span>{line.text}</div>
+            </div>
+            {line.hint && <p className="small">💡 Coach: {line.hint}</p>}
+            {line.who === 'You' && (
+              <>
+                <label>Type your line</label>
+                <input className="input" value={talkText} onChange={(e) => setTalkText(e.target.value)} placeholder="Type your line here, or tap the microphone…" />
+              </>
+            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn soft btn-sm" onClick={() => speak(line.text)}>🔊 Listen</button>
+              {line.who === 'You' && <button className="btn coral btn-sm" onClick={() => recordLine(setHeard)}>{listening ? '● Listening…' : '🎤 Say your line'}</button>}
+              <button className="btn btn-sm" onClick={() => {
+                if (line.who === 'You') {
+                  const said = (talkText.trim() || heard.trim());
+                  if (!said) { setTalkErr('Type or say your line first — Next stays locked until you practise this line.'); return; }
+                  setTalkErr('');
+                  if (!lineFeedback || lineFeedback.idx !== lineIdx) {
+                    const a = assessAnswer(said, line.text, line.text, heard.trim() ? 'voice' : 'typed');
+                    setLineFeedback({ idx: lineIdx, score: a.overall, tip: a.tips[0] || '', said });
+                    return;
+                  }
+                }
+                const nextAnswered = line.who === 'You' && !answeredLines.includes(lineIdx) ? [...answeredLines, lineIdx] : answeredLines;
+                setAnsweredLines(nextAnswered);
+                setLineFeedback(null);
+                if (lineIdx + 1 < talk.lines.length) { setLineIdx(lineIdx + 1); setHeard(''); setTalkText(''); } else finishTalk(nextAnswered);
+              }}>{line.who === 'You' && lineFeedback && lineFeedback.idx === lineIdx ? 'Continue →' : lineIdx + 1 < talk.lines.length ? 'Next line →' : 'Finish conversation'}</button>
+            </div>
+            {talkErr && <div className="error">{talkErr}</div>}
+            {lineFeedback && lineFeedback.idx === lineIdx && (
+              <div className={lineFeedback.score >= 70 ? 'success' : 'notice'} style={{ marginTop: 10 }}>
+                💬 <b>Reham&apos;s feedback for {first} on your line ({lineFeedback.score}/100):</b> {lineFeedback.tip}
+                <div className="small" style={{ marginTop: 4 }}>You said: “{lineFeedback.said}” — target line: “{line.text}”</div>
+              </div>
+            )}
+            {line.who === 'You' && !talkText.trim() && !heard.trim() && <p className="small">Type or say your line first — Next stays locked until you practise this line.</p>}
+            {heard && <p className="muted" style={{ marginTop: 8 }}>You said: “{heard}”</p>}
+          </div>
+        )}
+        {talk && talkDone && talkResult && (
+          <div className="success" style={{ marginTop: 12 }}>
+            🎉 Conversation complete — “{talk.title}”. You practised {talkResult.answered} of {talkResult.total} of your lines ({talkResult.score}/100, +{talkResult.answered * 10} XP). Try another conversation!
+            <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => onReport({ title: `Live Talk Report — ${talk.title}`, score: talkResult.score, rows: [['Conversation', talk.title], ['Place', talk.place], ['Lines practised', `${talkResult.answered} of ${talkResult.total}`], ['Score', `${talkResult.score} / 100`]], strengths: talkResult.score >= 70 ? ['You completed the whole conversation.', 'You used polite, natural phrases.'] : ['You practised real conversation lines.'], improvements: ['Try the same conversation again, faster and with your own words.'], tips: ['Real conversations are the best practice — do one every day.'] })}>📄 Print report</button></div>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>📞 Live Call Room</h2>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-4px 0 6px' }}>
+          <button className="btn ghost btn-sm" onClick={onToggleLite} title="Switch between the 3D meeting room and the simple 2D layout">{lite3D ? '✨ Use 3D room' : '🪶 Reduce 3D / Lite mode'}</button>
+        </div>
+        {lite3D && <p className="small">Lite mode is on — the simple 2D layout is used instead of 3D, for slower phones and smaller batteries.</p>}
+        <div className="notice"><b>Live practice with Reham.</b> Reham hosts this call, gives you topics and live feedback on your speaking. For a real call with friends, use the Real Call Room above (2–4 people, invite code).</div>
+        {!inCall && !callResult && (
+          <>
+            <label>Pick a group</label>
+            <select className="select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">Just me + Reham (no group)</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.level})</option>)}
+            </select>
+            <label>Pick a topic</label>
+            <select className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
+              {LIVE_TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <button className="btn coral block" onClick={() => { setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null); setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]); }}>📞 Join the call with Reham</button>
+          </>
+        )}
+        {inCall && (
+          <div>
+            <p className="muted">Topic: <b>{topic}</b>{group ? ` • Group: ${group.name}` : ''}</p>
+            {lite3D ? callTiles : (
+              <MeetingRoom3D
+                members={(group?.members || []).slice(0, 3).map((m, i) => `Member ${i + 1}`)}
+                activeSpeaker={speaking ? 'you' : 'mia'}
+                topic={topic}
+                lite={lite3D}
+                fallback={callTiles}
+              />
+            )}
+            <div className="center" style={{ margin: '16px 0' }}>
+              <button className={`speak-btn ${speaking ? 'on' : ''}`} disabled={!micOn} onClick={speakInCall}>
+                {speaking ? '● SPEAKING' : 'SPEAK'}
+              </button>
+              <p className="small">Tap SPEAK and talk — Reham listens with your microphone and assesses what she hears. Turn {turn + 1}: {['Introduce yourself in 30 seconds.', 'Say one thing you love about the topic.', 'Ask someone a question about the topic.', 'Give your opinion — agree or disagree, with a reason.'][turn % 4]}</p>
+              <button className="btn soft btn-sm" onClick={() => setTurn((t) => t + 1)}>Next turn →</button>{' '}
+              <button className="btn ghost btn-sm" onClick={() => setMicOn((m) => !m)}>{micOn ? '🎤 Mic on' : '🔇 Mic off'}</button>
+            </div>
+            {callNote && <div className="notice">{callNote}</div>}
+            <h3>Live feedback — background monitoring</h3>
+            {!meters ? (
+              <p className="muted">No scores yet — speak into the microphone or type in the chat below, and Reham&apos;s monitoring will appear here once she has heard real English from you.</p>
+            ) : (
+              Object.entries(meters).filter(([k, v]) => k !== '_n' && typeof v === 'number').map(([k, v]) => (
+                <div key={k} className="meter-row"><span className="lbl" style={{ textTransform: 'capitalize' }}>{k}</span><div className="meter live"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
+              ))
+            )}
+            <h3>Call chat (typing fallback)</h3>
+            <div className="chat-box">
+              {chat.map((c, i) => <div key={i} className="chat-msg"><b>{c.who}:</b> {c.text}</div>)}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input className="input" style={{ margin: 0 }} value={chatText} onChange={(e) => setChatText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendChatLine(); }} placeholder="Type in the call chat… Reham will reply." />
+              <button className="btn" onClick={sendChatLine}>Send</button>
+            </div>
+            <button className="btn danger block" style={{ marginTop: 12 }} onClick={endCall}>End Call — get my feedback</button>
+          </div>
+        )}
+        {callResult && callResult.noData && (
+          <div style={{ marginTop: 12 }}>
+            <h3>Your Live Call feedback</h3>
+            <p className="muted">Topic: {callResult.topic} • {new Date(callResult.at).toLocaleString()}</p>
+            <div className="notice">No speech or text was recorded in this call, so there is no score to give yet. Join again, tap SPEAK and talk, or type in the chat — Reham will assess what she hears and reads.</div>
+            <button className="btn ghost btn-sm" onClick={() => setCallResult(null)}>Start another call</button>
+          </div>
+        )}
+        {callResult && !callResult.noData && (
+          <div style={{ marginTop: 12 }}>
+            <h3>Your Live Call feedback</h3>
+            <p className="muted">Topic: {callResult.topic} • {new Date(callResult.at).toLocaleString()}</p>
+            {Object.entries(callResult.scores).filter(([, v]) => typeof v === 'number').map(([k, v]) => (
+              <div key={k} className="meter-row"><span className="lbl" style={{ textTransform: 'capitalize' }}>{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
+            ))}
+            {callResult.scores.pronunciation === undefined && <p className="small">Pronunciation was not assessed — it is only scored from real speech. Speak into the microphone next time to get a pronunciation score.</p>}
+            <p style={{ fontSize: 24, fontWeight: 900, color: '#0f766e' }}>{callResult.overall} / 100</p>
+            <p className="muted">💬 Reham: {callResult.feedback}</p>
+            <p className="small">Saved to your Progress{callPosted ? ' and posted to the group feed.' : groupId ? '.' : ' (no group was picked, so nothing was posted to a group feed).'}</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-sm" onClick={() => onReport({ title: 'Live Call Report', score: callResult.overall, rows: [['Topic', callResult.topic], ['Overall', `${callResult.overall} / 100`], ['Pronunciation', callResult.scores.pronunciation === undefined ? 'Not assessed (no speech)' : `${callResult.scores.pronunciation} / 100`], ['Fluency', callResult.scores.fluency], ['Grammar', callResult.scores.grammar], ['Vocabulary', callResult.scores.vocabulary], ['Participation', callResult.scores.participation]], strengths: ['You joined a live call and spoke in real time.'], improvements: ['Speak in the next call for longer turns.'], tips: [callResult.feedback] })}>📄 Print report</button>
+              <button className="btn ghost btn-sm" onClick={() => setCallResult(null)}>Start another call</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GroupsTab({ user, groups, refresh }) {
+  const [name, setName] = useState('');
+  const [level, setLevel] = useState('B1');
+  const [sel, setSel] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [videoTitle, setVideoTitle] = useState('');
+  const [err, setErr] = useState('');
+  const [videoErr, setVideoErr] = useState('');
+  const [chatErr, setChatErr] = useState('');
+  const [discover, setDiscover] = useState([]);
+  const [inviteInput, setInviteInput] = useState({});
+  const [joinNote, setJoinNote] = useState('');
+  const [groupNote, setGroupNote] = useState('');
+  const [blockedIds, setBlockedIds] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [reportNote, setReportNote] = useState('');
+  useEffect(() => {
+    api('/api/groups').then((d) => { setBlockedIds(d.blocked || []); setReports(d.reports || []); }).catch(() => {});
+  }, [groups]);
+  async function reportMsg(g, m) {
+    try { await api(`/api/groups/${g.id}/report`, { method: 'POST', body: JSON.stringify({ targetUserId: m.userId, targetName: m.name, messageText: m.text, reason: 'Reported from group chat' }) }); setReportNote('Thank you — your report was saved and the group creator can see it.'); refresh(); } catch (e) { setReportNote(humanError(e.message)); }
+  }
+  async function blockUser(g, m) {
+    try { const d = await api(`/api/groups/${g.id}/block`, { method: 'POST', body: JSON.stringify({ targetUserId: m.userId, block: true }) }); setBlockedIds(d.blocked || []); setReportNote(`You blocked ${m.name} — their messages are hidden for you.`); refresh(); } catch (e) { setReportNote(humanError(e.message)); }
+  }
+  useEffect(() => {
+    api('/api/groups/discover').then((d) => setDiscover(d.groups || [])).catch(() => {});
+  }, [groups]);
+  async function create() {
+    if (!name.trim()) { setErr('Please enter a group name.'); return; }
+    try { await api('/api/groups', { method: 'POST', body: JSON.stringify({ name, level }) }); setName(''); setErr(''); refresh(); } catch (e) { setErr(humanError(e.message)); }
+  }
+  async function joinGroup(id) {
+    try {
+      const d = await api(`/api/groups/${id}/join`, { method: 'POST', body: JSON.stringify({ inviteCode: inviteInput[id] || '' }) });
+      if (d.pending) { setJoinNote(d.message || 'Your request to join was sent to the group creator.'); }
+      else { setJoinNote(''); refresh(); }
+    } catch (e) { setErr(humanError(e.message)); }
+  }
+  async function approveJoin(groupId, userId, approve) {
+    try { await api(`/api/groups/${groupId}/approve`, { method: 'POST', body: JSON.stringify({ userId, approve }) }); setGroupNote(approve ? 'Join request approved.' : 'Join request declined.'); refresh(); } catch (e) { setGroupNote(humanError(e.message)); }
+  }
+  async function sendMsg() {
+    if (!msg.trim() || !sel) return;
+    try { await api(`/api/groups/${sel.id}/messages`, { method: 'POST', body: JSON.stringify({ text: msg }) }); setMsg(''); setChatErr(''); refresh(); } catch (e) { setChatErr(humanError(e.message)); }
+  }
+  async function shareVideo() {
+    if (!videoUrl.trim() || !sel) { setVideoErr('Please paste a YouTube link.'); return; }
+    if (!youtubeId(videoUrl)) { setVideoErr('Please paste a YouTube link.'); return; }
+    try { await api(`/api/groups/${sel.id}/videos`, { method: 'POST', body: JSON.stringify({ url: videoUrl, title: videoTitle || 'Shared video' }) }); setVideoUrl(''); setVideoTitle(''); setVideoErr(''); refresh(); } catch (e) { setVideoErr(humanError(e.message)); }
+  }
+  const current = sel ? groups.find((g) => g.id === sel.id) || sel : null;
+  return (
+    <div>
+      <div className="card">
+        <h2>👥 Study Groups</h2>
+        <p className="muted">Create a group, join the chat, share videos and watch together. Groups are <b>private by default</b> — new members join with your invite code or with your approval. Only groups you have joined are listed below — other groups&apos; chats stay private until you join.</p>
+        <label>New group name</label>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Morning English Club" />
+        <label>Level</label>
+        <select className="select" value={level} onChange={(e) => setLevel(e.target.value)}>{LEVELS.map((lv) => <option key={lv}>{lv}</option>)}</select>
+        {err && <div className="error">{err}</div>}
+        <button className="btn block" onClick={create}>Create group</button>
+      </div>
+      {groups.map((g) => (
+        <div key={g.id} className="card">
+          <h3>{g.name} <span className="pill">{g.level}</span> <span className="pill">🔒 Private</span></h3>
+          <p className="small">{g.members.length} member{g.members.length === 1 ? '' : 's'} • {g.messages.length} messages • {g.videos.length} videos</p>
+          {g.inviteCode && <p className="small">🔑 <b>Invite code:</b> <b>{g.inviteCode}</b> — share it only with people you trust. New members need this code, or your approval below.</p>}
+          {g.creatorId === user.id && (g.pending || []).length > 0 && (
+            <div className="notice">
+              <b>Join requests waiting for your approval:</b>
+              {(g.pending || []).map((p) => (
+                <div key={p.userId} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
+                  <span style={{ flex: 1 }}>{p.name}</span>
+                  <button className="btn btn-sm" onClick={() => approveJoin(g.id, p.userId, true)}>Approve</button>
+                  <button className="btn ghost btn-sm" onClick={() => approveJoin(g.id, p.userId, false)}>Decline</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {groupNote && <div className="success">{groupNote}</div>}
+          <button className="btn btn-sm" onClick={() => setSel(sel?.id === g.id ? null : g)}>{sel?.id === g.id ? 'Close' : 'Open group'}</button>
+          {sel?.id === g.id && current && (
+            <div style={{ marginTop: 12 }}>
+              <h3>Group chat</h3>
+              {reportNote && <div className="notice">{reportNote}</div>}
+              {reports.filter((r) => r.groupId === current.id).length > 0 && current.creatorId === user.id && (
+                <div className="notice"><b>Reports in this group (only you, the creator, see these):</b>
+                  {reports.filter((r) => r.groupId === current.id).map((r) => <div key={r.id} className="small" style={{ marginTop: 4 }}>“{r.messageText}” — reported by {r.reporterName} about {r.targetName} ({new Date(r.at).toLocaleDateString()})</div>)}
+                </div>
+              )}
+              <div className="chat-box">
+                {current.messages.filter((m) => !blockedIds.includes(m.userId)).map((m, i) => (
+                  <div key={i} className="chat-msg"><b>{m.name}:</b> {m.text} <span className="small">({new Date(m.at).toLocaleTimeString()})</span>
+                    {m.userId !== user.id && m.userId !== 'mia' && (
+                      <span style={{ marginLeft: 6 }}>
+                        <button className="btn ghost btn-sm" onClick={() => reportMsg(current, m)}>Report</button>{' '}
+                        <button className="btn ghost btn-sm" onClick={() => blockUser(current, m)}>Block</button>
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input className="input" style={{ margin: 0 }} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Write a message…" />
+                <button className="btn" onClick={sendMsg}>Send</button>
+              </div>
+              {chatErr && <div className="error">{chatErr}</div>}
+              <h3 style={{ marginTop: 14 }}>🎬 Watch Together</h3>
+              <label>YouTube link</label>
+              <input className="input" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
+              <label>Title / discussion prompt</label>
+              <input className="input" value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} placeholder="e.g. Watch this and tell us: what did you learn?" />
+              {videoErr && <div className="error">{videoErr}</div>}
+              <button className="btn soft block" onClick={shareVideo}>Share video with the group</button>
+              {current.videos.map((v, i) => {
+                const id = youtubeId(v.url);
+                return (
+                  <div key={i} style={{ marginTop: 12 }}>
+                    <b>{v.title}</b> <span className="small">shared by {v.by}</span>
+                    {id ? <div className="video-wrap"><iframe src={`https://www.youtube.com/embed/${id}`} title={v.title} allowFullScreen /></div> : <p className="small">{v.url}</p>}
+                    <p className="small">💬 Discussion prompt: What did you think of this video? Share one new word and one new idea in the chat above.</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+      {groups.length === 0 && <p className="muted center">No groups yet — create the first one above!</p>}
+      <div className="card">
+        <h2>🔍 Discover groups</h2>
+        <p className="muted">Groups are private — you can see a group&apos;s <b>name only</b> here. Join with its invite code, or send a request to the creator for approval.</p>
+        {joinNote && <div className="notice">{joinNote}</div>}
+        {discover.length === 0 && <p className="muted">No other groups to discover right now.</p>}
+        {discover.map((g) => (
+          <div key={g.id} className="lesson-row" style={{ flexWrap: 'wrap' }}>
+            <div><b>{g.name}</b><div className="small">🔒 Private group</div></div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input className="input" style={{ width: 130, margin: 0, padding: '8px 10px' }} value={inviteInput[g.id] || ''} onChange={(e) => setInviteInput((prev) => ({ ...prev, [g.id]: e.target.value.toUpperCase() }))} placeholder="Invite code" />
+              <button className="btn btn-sm" onClick={() => joinGroup(g.id)}>Join / Request</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+
+function ChangePasswordCard({ user }) {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    setErr(''); setOk(''); setBusy(true);
+    try {
+      await api('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword, confirmPassword }) });
+      setOk('Password changed. Your other signed-in devices have been signed out; this device stays signed in.');
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
+    } catch (e2) { setErr(humanError(e2.message)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="card">
+      <h2>🔑 My account — change password</h2>
+      <p className="muted">Signed in as <b>{user?.email || ''}</b> — your current password is required, so nobody else can change it for you.</p>
+      <form onSubmit={submit}>
+        <label>Current password</label>
+        <input className="input" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+        <label>New password</label>
+        <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 6 characters" required />
+        <label>Confirm new password</label>
+        <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+        {err && <div className="error">{err}</div>}
+        {ok && <div className="success">{ok}</div>}
+        <button className="btn block" disabled={busy}>{busy ? 'Please wait…' : 'Change my password'}</button>
+      </form>
+    </div>
+  );
+}
+
+function ChangeNameCard({ user, onUserChanged }) {
+  const [name, setName] = useState(user?.name || '');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    setErr(''); setOk(''); setBusy(true);
+    try {
+      const d = await api('/api/auth/change-name', { method: 'POST', body: JSON.stringify({ name }) });
+      setOk(`Done — Reham will now call you ${firstName(d.user)}.`);
+      if (onUserChanged) onUserChanged(d.user);
+    } catch (e2) { setErr(humanError(e2.message)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="card">
+      <h2>✏️ My account — your name</h2>
+      <p className="muted">Reham addresses you by your first name everywhere — in greetings, feedback, Live Talk and role-plays. Change it here and it updates immediately.</p>
+      <form onSubmit={submit}>
+        <label>Display name</label>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" required />
+        {err && <div className="error">{err}</div>}
+        {ok && <div className="success">{ok}</div>}
+        <button className="btn block" disabled={busy}>{busy ? 'Please wait…' : 'Save my name'}</button>
+      </form>
+    </div>
+  );
+}
+
+function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
+  const badges = earnedBadges(progress, 0);
+  const goal = weeklyGoal(progress);
+  const [interviews, setInterviews] = useState([]);
+  const [live, setLive] = useState([]);
+  useEffect(() => {
+    api('/api/interviews').then((d) => setInterviews(d.interviews || [])).catch(() => {});
+    api('/api/live/history').then((d) => setLive(d.liveSessions || [])).catch(() => {});
+  }, []);
+  const certs = progress?.certificates || [];
+  const history = progress?.history || [];
+  const perSkill = {};
+  for (const h of history) {
+    if (h.skill) { perSkill[h.skill] = perSkill[h.skill] || []; perSkill[h.skill].push(h.score); }
+  }
+  return (
+    <div>
+      <div className="card">
+        <h2>📈 Your Progress</h2>
+        <div className="stat-grid">
+          <div className="stat"><b>{progress?.xp || 0}</b><span>Total XP</span></div>
+          <div className="stat"><b>{progress?.streak || 0} 🔥</b><span>Day streak</span></div>
+          <div className="stat"><b>{certs.length}</b><span>Certificates</span></div>
+        </div>
+        <h3>Per-level progress</h3>
+        {LEVELS.map((lv) => {
+          const comp = levelCompletion(progress, lv);
+          return (
+            <div key={lv} className="meter-row"><span className="lbl">{lv} — {LEVEL_INFO[lv].name}</span><div className="meter"><i style={{ width: `${comp.pct}%` }} /></div><b>{comp.done}/{comp.total} • {comp.pct}% • avg {comp.avg}%</b></div>
+          );
+        })}
+        <h3>Per-skill scores</h3>
+        {Object.keys(perSkill).length === 0 && <p className="muted">No scores yet — finish a lesson to see your skills here.</p>}
+        {Object.entries(perSkill).map(([k, vals]) => (
+          <div key={k} className="meter-row"><span className="lbl">{k}</span><div className="meter"><i style={{ width: `${Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)}%` }} /></div><b>{Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)}</b></div>
+        ))}
+      </div>
+      <ChangePasswordCard user={user} />
+      <ChangeNameCard user={user} onUserChanged={onUserChanged} />
+      <div className="card">
+        <h2>🏅 Badge shelf</h2>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {BADGES.map((b) => (
+            <div key={b.id} className="card" style={{ margin: 0, padding: 10, textAlign: 'center', width: 110, opacity: badges.includes(b.id) ? 1 : 0.45 }} title={b.desc}>
+              <div style={{ fontSize: 26 }}>{b.icon}</div>
+              <div style={{ fontSize: 12, fontWeight: 800 }}>{b.name}</div>
+              <div className="small">{badges.includes(b.id) ? 'Earned!' : 'Not yet'}</div>
+            </div>
+          ))}
+        </div>
+        <p className="small">Badges: First Lesson, 7-Day Streak, Brave Speaker (5 voice answers), Group Helper (10 group messages), Perfect Score (100 on a lesson).</p>
+        <h2>🎯 Weekly goal</h2>
+        <p className="muted">{goal.done >= goal.target ? 'Weekly goal done — lovely work! A little rest is fine too.' : `This week: ${goal.done} of ${goal.target} lessons. ${goal.remaining === 1 ? 'One more when you feel like it — no rush.' : 'A little each day is plenty.'}`}</p>
+        <h2>🏅 Certificates</h2>
+        {certs.length === 0 && <p className="muted">Certificates unlock when you complete at least 30 of the 43 lessons in a level with scores of 70% or more, and your level average is 70% or more. Keep learning!</p>}
+        {certs.map((c, i) => (
+          <div key={i} className="cert">
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: '#92400e' }}>MUFA ENGLISH CERTIFICATE</div>
+            <h3>Level {c.level} — {LEVEL_INFO[c.level]?.name}</h3>
+            <p className="muted">Awarded to {user.name} • Average score {c.avg}% • {c.lessonsCompleted ? `${c.lessonsCompleted} lessons completed` : ''} • {new Date(c.at).toLocaleDateString()}</p>
+            <button className="btn btn-sm" onClick={() => onReport({ title: `Certificate — Level ${c.level}`, score: c.avg, rows: [['Level', `${c.level} — ${LEVEL_INFO[c.level]?.name}`], ['Average score', `${c.avg}%`], ['Lessons completed', c.lessonsCompleted ? `${c.lessonsCompleted} of 43` : '—'], ['Awarded', new Date(c.at).toLocaleDateString()]], strengths: [`Completed Level ${c.level} with an average of ${c.avg}%.`], improvements: ['Move on to the next level and keep your streak alive.'], tips: ['Speak every day — even five minutes counts.'] })}>📄 Print certificate</button>
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <h2>🎓 Saved interviews</h2>
+        {interviews.length === 0 && <p className="muted">No interviews yet.</p>}
+        {interviews.map((iv) => (
+          <div key={iv.id} className="lesson-row">
+            <div><b>{iv.subject}</b><div className="small">{new Date(iv.at).toLocaleDateString()}</div></div>
+            <span className="score">{iv.overall}/100</span>
+          </div>
+        ))}
+        <h2 style={{ marginTop: 16 }}>📞 Live session history</h2>
+        {live.length === 0 && <p className="muted">No live sessions yet.</p>}
+        {live.map((s) => (
+          <div key={s.id} className="lesson-row">
+            <div><b>{s.topic}</b><div className="small">{new Date(s.at).toLocaleDateString()}</div></div>
+            <span className="score">{s.overall}/100</span>
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <h2>🗣️ Speaking history</h2>
+        {history.length === 0 && <p className="muted">Your lessons, coach answers, live talks and interviews will appear here.</p>}
+        {history.slice(0, 15).map((h, i) => (
+          <div key={i} className="lesson-row">
+            <div><b>{h.type}</b><div className="small">{h.level || ''} {h.skill || ''} • {new Date(h.at).toLocaleDateString()}</div></div>
+            <span className="score">{h.score}/100</span>
+          </div>
+        ))}
+        <button className="btn ghost btn-sm" onClick={refresh}>↻ Refresh</button>
+      </div>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [user, setUser] = useState(null);
+  const first = firstName(user);
+  const [loading, setLoading] = useState(true);
+  const [storageError, setStorageError] = useState(false);
+  const [tab, setTab] = useState('home');
+  const [progress, setProgress] = useState(null);
+  const [groups, setGroups] = useState([]);
+  const [report, setReport] = useState(null);
+  const [ttsError, setTtsError] = useState('');
+  const [lite3D, setLite3D] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [installEvt, setInstallEvt] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [miaCaption, setMiaCaption] = useState('');
+  const [announcements, setAnnouncements] = useState([]);
+  async function dismissAnnouncement(id) {
+    try { await api(`/api/announcements/${id}/dismiss`, { method: 'POST' }); } catch (e) {}
+    setAnnouncements((a) => a.filter((x) => x.id !== id));
+  }
+  useEffect(() => {
+    if (!user) return;
+    api('/api/announcements').then((d) => setAnnouncements(d.announcements || [])).catch(() => {});
+  }, [user]);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('mufa-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) { setDark(true); document.documentElement.setAttribute('data-theme', 'dark'); }
+    } catch (e) {}
+    const onPrompt = (e) => { e.preventDefault(); setInstallEvt(e); };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    const onSpeak = (e) => { if (e.detail && e.detail.text) setMiaCaption(e.detail.text); };
+    window.addEventListener('mufa-mia-speaking', onSpeak);
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('mufa-mia-speaking', onSpeak); };
+  }, []);
+  function toggleTheme() {
+    setDark((v) => {
+      const next = !v;
+      try { window.localStorage.setItem('mufa-theme', next ? 'dark' : 'light'); } catch (e) {}
+      document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
+      return next;
+    });
+  }
+  useEffect(() => {
+    try { if (window.localStorage.getItem('mufa-lite-3d') === '1') setLite3D(true); } catch (e) {}
+  }, []);
+  function toggleLite3D() {
+    setLite3D((v) => {
+      const next = !v;
+      try { window.localStorage.setItem('mufa-lite-3d', next ? '1' : '0'); } catch (e) {}
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    const h = (e) => { setTtsError(e.detail || 'Audio is not available on this device.'); setTimeout(() => setTtsError(''), 9000); };
+    window.addEventListener('mufa-tts-error', h);
+    return () => window.removeEventListener('mufa-tts-error', h);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    try {
+      const d = await api('/api/progress');
+      setProgress(d.progress);
+      const g = await api('/api/groups');
+      setGroups(g.groups || []);
+    } catch (e) {
+      if (e.message === 'storage_not_configured' || /storage_not_configured/.test(e.message)) setStorageError(true);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    api('/api/auth/me')
+      .then((d) => { if (d.user) setUser(d.user); })
+      .catch((e) => { if (/storage_not_configured/.test(e.message)) setStorageError(true); })
+      .finally(() => setLoading(false));
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  async function signOut() {
+    try { await api('/api/auth/signout', { method: 'POST' }); } catch (e) {}
+    stopSpeak();
+    setUser(null); setProgress(null); setGroups([]); setTab('home');
+  }
+
+  if (loading) return <div className="app"><div className="main center" style={{ paddingTop: 80 }}><MiaAvatar size={90} /><p className="muted">Loading MUFA English…</p></div></div>;
+  if (!user) return <AuthScreen storageError={storageError} lite3D={lite3D} onAuthed={(u) => { setUser(u); setTab('home'); }} />;
+
+  return (
+    <div className="app">
+      <div className="topbar">
+        <div className="topbar-main">
+          <div className="topbar-brand">
+            <h1>MUFA <span>English</span></h1>
+            <div className="sub">Hi {first} — Learn English with Reham</div>
+          </div>
+          <div className="topbar-actions">
+            <span className="xp-pill" title="Your XP and streak">⭐ {progress?.xp || 0} XP · 🔥 {progress?.streak || 0}</span>
+            <button className="topbar-menu-btn" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Menu" title="Menu — display, 3D mode and account">{first.slice(0, 1).toUpperCase()}</button>
+          </div>
+        </div>
+        {menuOpen && (
+          <>
+            <button className="menu-overlay" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+            <div className="topbar-menu" role="menu">
+              <div className="topbar-menu-user"><b>{user.name}</b><span>{user.email}</span></div>
+              <button role="menuitem" onClick={() => { toggleTheme(); setMenuOpen(false); }}>{dark ? '☀️ Light mode' : '🌙 Dark mode'}</button>
+              <button role="menuitem" onClick={() => { toggleLite3D(); setMenuOpen(false); }}>{lite3D ? '✨ Use 3D mode' : '🪶 Lite mode'}</button>
+              {installEvt && <button role="menuitem" onClick={() => { installEvt.prompt(); setInstallEvt(null); setMenuOpen(false); }}>⬇ Install app</button>}
+              <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>⇄ Switch account</button>
+              <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>Sign out</button>
+            </div>
+          </>
+        )}
+      </div>
+      {miaCaption && <div className="main" style={{ paddingBottom: 0 }}><div className="notice" aria-live="polite"><b>Reham says:</b> {miaCaption}</div></div>}
+      {announcements.map((a) => (
+        <div key={a.id} className="main" style={{ paddingBottom: 0 }}>
+          <div className="notice" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' }} role="status">
+            <b>📣 Announcement{a.fromName ? ` from ${a.fromName}` : ''}:</b> {a.text}
+            <button className="btn ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => dismissAnnouncement(a.id)}>Dismiss</button>
+          </div>
+        </div>
+      ))}
+      {storageError && <div className="main"><div className="notice"><b>Storage not configured:</b> progress and groups cannot be saved until BLOB_STORE_ID is set in Vercel. Lessons still work on this device.</div></div>}
+      {ttsError && <div className="main" style={{ paddingBottom: 0 }}><div className="error">🔇 {ttsError} <button className="btn ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => setTtsError('')}>Dismiss</button></div></div>}
+      <div className="main">
+        {tab === 'home' && <HomeTab user={user} progress={progress} goTab={setTab} lite3D={lite3D} />}
+        {tab === 'learn' && <LearnTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
+        {tab === 'coach' && <CoachTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
+        {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
+        {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} />}
+        {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
+        {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
+      </div>
+      <nav className="bottomnav">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => { stopSpeak(); setTab(t.id); }}>
+            <span className="ico">{t.ico}</span>{t.label}
+          </button>
+        ))}
+      </nav>
+      {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} onClose={() => setReport(null)} />}
+    </div>
+  );
+}
