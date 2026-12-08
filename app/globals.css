@@ -283,3 +283,6 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Copyright footer: sits at the end of the page, padded clear of the fixed bottom nav. */
+.appfoot { text-align: center; font-size: 12px; color: var(--muted); padding: 6px 16px 96px; }

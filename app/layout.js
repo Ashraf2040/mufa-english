@@ -26,6 +26,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body>
         {children}
+        <footer className="appfoot">© 2026 Ashraf Flefl. All rights reserved.</footer>
         <script
           dangerouslySetInnerHTML={{
             __html:
