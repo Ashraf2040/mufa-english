@@ -31,7 +31,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   const [listening, setListening] = useState(false);
   const [answers, setAnswers] = useState([]);
   const [feedback, setFeedback] = useState(null);
-  const [followUp, setFollowUp] = useState(null); // { text } while Ms. Carter waits for more
+  const [followUp, setFollowUp] = useState(null); // { text } while Reham waits for more
   const [result, setResult] = useState(null);
   const [resumeDraft, setResumeDraft] = useState(null);
   // --- Hands-free interview engine ---
@@ -181,7 +181,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     stopRecording();
     const a0 = combineRef.current && combineRef.current.qi === qi ? combineRef.current.text + ' ' : '';
     recordAnswer(a0 + answer, answerVia, q, qi);
-    // Manual mode: honour the smart follow-up too — show Ms. Carter's
+    // Manual mode: honour the smart follow-up too — show Reham's
     // probe, clear the box for the fuller answer, and let the combined
     // re-score replace this entry (recordAnswer handles combineRef).
     if (maybeFollowUp(qi, answer)) {
@@ -193,7 +193,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     }
   }
   // After an answer is scored: a thin answer earns one follow-up from
-  // Ms. Carter. Challenging difficulty: every answer earns one.
+  // Reham. Challenging difficulty: every answer earns one.
   function maybeFollowUp(qiVal, lastText) {
     const words = (lastText || '').trim().split(/\s+/).filter(Boolean).length;
     const want = difficultyRef.current === 'challenging' || words < 18;
@@ -377,7 +377,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     clearAdvanceTimers();
     const nextQi = qiRef.current + 1;
     if (nextQi < questions.length) { askQuestion(nextQi); return; }
-    // Closing stage: Ms. Carter wraps up like a real interview.
+    // Closing stage: Reham wraps up like a real interview.
     setStageBoth('closing');
     setFlow('carter');
     speak(closingLine(ivType, first), () => finishInterview());
@@ -430,7 +430,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started]);
-  // Never leave the mic, recorder or Ms. Carter's voice running after leaving the tab.
+  // Never leave the mic, recorder or Reham's voice running after leaving the tab.
   useEffect(() => () => { stopAll(); releaseMic(); Object.values(audioRef.current).forEach((u) => URL.revokeObjectURL(u)); }, []);
   // Manual-mode welcome continue.
   function manualBegin() {
@@ -447,7 +447,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       <div className="card center">
         <div style={{ fontSize: 44 }}>🎓</div>
         <h2>Interview complete!</h2>
-        <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Ms. Carter • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
+        <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Reham • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
         <p style={{ fontSize: 34, fontWeight: 900, color: '#0f766e' }}>{result.overall} / 100</p>
         {Object.entries(result.perPhase).map(([k, v]) => (
           <div key={k} className="meter-row"><span className="lbl">{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
@@ -476,7 +476,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           <ul>{result.tips.map((t, i) => <li key={i} className="small">{t}</li>)}</ul>
           <p className="small muted">Voice recordings stay on this device for this session only — they are never uploaded.</p>
         </div>
-        <button className="btn block" onClick={() => onReport({ title: `${(INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'} Report — ${result.subject}`, score: result.overall, rows: [['Type', (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'], ['Subject', result.subject], ['Difficulty', result.difficulty === 'challenging' ? 'Challenging' : 'Standard'], ['Interviewer', 'Ms. Carter (HR)'], ['Overall', `${result.overall} / 100`], ...Object.entries(result.perPhase).map(([k, v]) => [`Phase: ${k}`, `${v} / 100`]), ...Object.entries(result.skills).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v} / 100`])], strengths: result.overall >= 70 ? ['Confident, clear answers with good examples.', 'Strong structure across all phases.'] : ['You completed every question of the interview.'], improvements: ['Add a concrete example to every answer.', 'Practise the follow-up questions — detail wins interviews.'], tips: result.tips })}>📄 View / Print Report</button>
+        <button className="btn block" onClick={() => onReport({ title: `${(INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'} Report — ${result.subject}`, score: result.overall, rows: [['Type', (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'], ['Subject', result.subject], ['Difficulty', result.difficulty === 'challenging' ? 'Challenging' : 'Standard'], ['Interviewer', 'Reham (HR)'], ['Overall', `${result.overall} / 100`], ...Object.entries(result.perPhase).map(([k, v]) => [`Phase: ${k}`, `${v} / 100`]), ...Object.entries(result.skills).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v} / 100`])], strengths: result.overall >= 70 ? ['Confident, clear answers with good examples.', 'Strong structure across all phases.'] : ['You completed every question of the interview.'], improvements: ['Add a concrete example to every answer.', 'Practise the follow-up questions — detail wins interviews.'], tips: result.tips })}>📄 View / Print Report</button>
         <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => { stopAll(); releaseMic(); setResult(null); setStarted(false); setSubject(''); setIvType('teaching'); setDifficulty('standard'); setQi(0); qiRef.current = 0; setAnswers([]); answersRef.current = []; setAnswer(''); setFeedback(null); setFlow('idle'); setStageBoth('questions'); }}>Practise again</button>
       </div>
     );
@@ -485,16 +485,16 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     return (
       <div className="card">
         <h2>🎓 Interview practice</h2>
-        <p className="muted">A real interview with stages: welcome, questions, smart follow-ups and a proper goodbye — with Ms. Carter. Pick the interview type and difficulty, then answer out loud or by typing.</p>
+        <p className="muted">A real interview with stages: welcome, questions, smart follow-ups and a proper goodbye — with Reham. Pick the interview type and difficulty, then answer out loud or by typing.</p>
         <p className="muted">Good luck, {first} — take a breath, smile, and answer in full sentences.</p>
         <div className="notice" style={{ marginTop: 10 }}>
-          <b>🎙️ Hands-free interview:</b> tap “Start interview” once — Ms. Carter greets you, asks each question out loud, follows up when an answer is too short, and closes the interview herself. When you finish answering and stay quiet for about 5 seconds, she moves on. No buttons to tap. Your voice answers are recorded ON THIS DEVICE so you can replay them in your report — they are never uploaded.
+          <b>🎙️ Hands-free interview:</b> tap “Start interview” once — Reham greets you, asks each question out loud, follows up when an answer is too short, and closes the interview herself. When you finish answering and stay quiet for about 5 seconds, she moves on. No buttons to tap. Your voice answers are recorded ON THIS DEVICE so you can replay them in your report — they are never uploaded.
           {!srSupported() && <div style={{ marginTop: 6 }}>⚠️ This browser does not support voice recognition (for example iPhone Safari) — you can answer by typing instead, in manual mode.</div>}
         </div>
         {micError && <div className="error" style={{ marginTop: 8 }}>{micError}</div>}
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}>
           <input type="checkbox" checked={autoMode} disabled={!srSupported()} onChange={(e) => setAutoMode(e.target.checked)} />
-          Hands-free mode — Ms. Carter asks, I just talk (needs microphone + Chrome on Android/desktop)
+          Hands-free mode — Reham asks, I just talk (needs microphone + Chrome on Android/desktop)
         </label>
         {!autoMode && <p className="small" style={{ marginTop: 4 }}>Manual mode: you tap the microphone for each answer and “Next question” yourself.</p>}
         <InterviewRoom3D subject={title} phase="Welcome" questionNo={1} totalQuestions={questions.length} focus="carter" expression="greeting" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
@@ -545,7 +545,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <h2 style={{ fontSize: 19, marginTop: 10 }}>{welcomeLine(ivType, first, title)}</h2>
         {autoMode ? (
           <div className="notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>
-            {flow === 'carter' && <>🗣️ <b>Ms. Carter is speaking…</b></>}
+            {flow === 'carter' && <>🗣️ <b>Reham is speaking…</b></>}
             {flow === 'listening' && <>🎙️ <b>Listening…</b> say hello and a sentence about your day.</>}
             {flow === 'countdown' && <>⏳ Moving on in {silenceLeft}s…</>}
           </div>
@@ -566,7 +566,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <Hud elapsed={elapsed} qElapsed={qElapsed} qi={questions.length - 1} total={questions.length} stage="Closing" difficulty={difficulty} />
         <InterviewRoom3D subject={title} phase="Closing" questionNo={questions.length} totalQuestions={questions.length} focus="carter" expression="celebrate" lite={lite3D} fallback={<InterviewScene candidateName={first} />} />
         <h2 style={{ fontSize: 19, marginTop: 10 }}>{closingLine(ivType, first)}</h2>
-        <button className="btn soft btn-sm" onClick={() => speak(closingLine(ivType, first))}>🔊 Hear Ms. Carter</button>
+        <button className="btn soft btn-sm" onClick={() => speak(closingLine(ivType, first))}>🔊 Hear Reham</button>
         <button className="btn coral block" style={{ marginTop: 10 }} onClick={finishInterview}>Finish interview & get my scores</button>
       </div>
     );
@@ -589,15 +589,15 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       <p className="small" style={{ marginTop: 4 }}>Question {qi + 1} of {questions.length} — your answers save after every question.</p>
       <p style={{ marginTop: 10 }}><span className="pill">{title}</span><span className="pill">{q.phase}</span><span className="pill">Question {qi + 1} of {questions.length}</span>{difficulty === 'challenging' && <span className="pill">Challenging</span>}</p>
       <h2 style={{ fontSize: 19 }}>{followUp ? followUp.text : q.q}</h2>
-      {followUp && <p className="small muted">Ms. Carter wants more detail before moving on.</p>}
+      {followUp && <p className="small muted">Reham wants more detail before moving on.</p>}
       {autoMode && !feedback && (
         <div>
           <div className="notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>
-            {flow === 'carter' && <>🗣️ <b>Ms. Carter is speaking…</b> listen carefully.</>}
-            {flow === 'listening' && answer.trim() === '' && <>🎙️ <b>Listening…</b> just talk — answer in your own words. If you say nothing for {noSpeechLeft}s, Ms. Carter will gently prompt you.</>}
+            {flow === 'carter' && <>🗣️ <b>Reham is speaking…</b> listen carefully.</>}
+            {flow === 'listening' && answer.trim() === '' && <>🎙️ <b>Listening…</b> just talk — answer in your own words. If you say nothing for {noSpeechLeft}s, Reham will gently prompt you.</>}
             {flow === 'listening' && answer.trim() !== '' && <>🎙️ <b>Listening…</b> keep talking, or pause and she will move on.</>}
             {flow === 'countdown' && <>⏳ <b>You paused — moving on in {silenceLeft}s…</b> keep talking if you want to add more.</>}
-            {flow === 'prompting' && <>💬 <b>Ms. Carter is checking in…</b></>}
+            {flow === 'prompting' && <>💬 <b>Reham is checking in…</b></>}
             {flow === 'feedback' && <>✅ <b>Answer saved</b> — next question in {advanceIn}s…</>}
             {flow === 'idle' && <>🎙️ Hands-free is paused.</>}
           </div>
@@ -616,7 +616,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       {autoMode ? (
         <button className="btn soft btn-sm" onClick={() => askQuestion(qi)}>🔊 Repeat the question</button>
       ) : (
-        <button className="btn soft btn-sm" onClick={() => speak(followUp ? followUp.text : q.q)}>🔊 Hear Ms. Carter</button>
+        <button className="btn soft btn-sm" onClick={() => speak(followUp ? followUp.text : q.q)}>🔊 Hear Reham</button>
       )}
       <textarea className="textarea" rows={3} value={answer} readOnly={autoMode && !feedback} onChange={(e) => { setAnswer(e.target.value); setAnswerVia('typed'); }} placeholder={autoMode ? 'Your answer appears here as you speak…' : 'Answer by typing, or tap the microphone…'} />
       {autoMode ? (
@@ -636,7 +636,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <div style={{ marginTop: 12 }}>
           <h3>Live feedback — {feedback.overall}/100</h3>
           {feedback.repeated && <div className="error">You used this exact answer for an earlier question — interviewers notice repetition. Give this question its own answer and example.</div>}
-          {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall < 25 && <div className="error">That answer was too short or unclear to score — Ms. Carter could not use it. Answer the question in 2–3 full sentences with a real example, then compare with the model answer below.</div>}
+          {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall < 25 && <div className="error">That answer was too short or unclear to score — Reham could not use it. Answer the question in 2–3 full sentences with a real example, then compare with the model answer below.</div>}
           {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall >= 25 && feedback.overall < 55 && <div className="notice">A fair start — now add more detail: give an example and a reason, then read the model answer below.</div>}
           {feedback.offTopic && <div className="error">That answer is not about the question — read the question again and answer that topic.</div>}
           {feedback.gibberish && <div className="error">That answer did not read as English, so it scored near 0. Answer in full, real sentences.</div>}
@@ -649,7 +649,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           <ul>{feedback.tips.slice(0, 3).map((t, i) => <li key={i} className="small">{t}</li>)}</ul>
           {autoMode ? (
             <div>
-              <p className="small" style={{ marginTop: 8 }}>✅ Answer saved — {qi + 1 < questions.length ? `next question in ${advanceIn}s…` : 'Ms. Carter is wrapping up…'}</p>
+              <p className="small" style={{ marginTop: 8 }}>✅ Answer saved — {qi + 1 < questions.length ? `next question in ${advanceIn}s…` : 'Reham is wrapping up…'}</p>
               <button className="btn block" onClick={autoAdvance}>{qi + 1 < questions.length ? 'Next question now →' : 'Hear the closing →'}</button>
             </div>
           ) : (

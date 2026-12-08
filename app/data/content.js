@@ -85,13 +85,13 @@ const LISTENING = {
   ],
   B1: [
     L('B1', 'Listening', 1, 'A Job Interview Call', [
-      line('Ms. Carter', 'Good afternoon, Daniel. Thank you for applying for the teaching position. Can you tell me about yourself?'),
+      line('Reham', 'Good afternoon, Daniel. Thank you for applying for the teaching position. Can you tell me about yourself?'),
       line('Daniel', 'Good afternoon. I have taught English for six years, in two international schools. I love helping students speak with confidence.'),
-      line('Ms. Carter', 'Why do you want to work at our school?'),
+      line('Reham', 'Why do you want to work at our school?'),
       line('Daniel', 'Your school focuses on communication and real-life English, which is exactly how I like to teach.'),
-      line('Ms. Carter', 'How do you handle a student who is afraid to speak?'),
+      line('Reham', 'How do you handle a student who is afraid to speak?'),
       line('Daniel', 'I start with pair work and short, fun tasks, so speaking feels safe. Then I slowly increase the challenge.'),
-      line('Ms. Carter', 'Excellent. We will contact you by Friday.'),
+      line('Reham', 'Excellent. We will contact you by Friday.'),
     ], [
       Q('How long has Daniel taught?', ['Six years', 'Two years', 'Ten years'], 0),
       Q('Why does he want this school?', ['It focuses on communication', 'It is near his home', 'It pays the most'], 0),
