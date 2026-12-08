@@ -15,6 +15,7 @@ function loadManifest() {
     m.forEach((e) => { if (e.k) manifest.exact.set(e.k, e.f); else manifest.pats.push([new RegExp(e.re), e.f]); });
   }).catch(() => { manifest = null; });
 }
+if (typeof window !== 'undefined') setTimeout(loadManifest, 0);
 function recFor(text) {
   if (!manifest) return null;
   const k = String(text).trim().toLowerCase().replace(/\s+/g, ' ');
