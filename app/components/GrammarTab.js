@@ -23,26 +23,26 @@ export default function GrammarTab({ progress, refresh }) {
         <div style={{ display: 'flex', gap: 6 }}>
           {GLEVELS.map((l) => (<button key={l} className={'btn btn-sm' + (lv === l ? '' : ' ghost')} style={{ flex: 1 }} onClick={() => { setLv(l); setOpen(null); }}>{l}</button>))}
         </div>
-        <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{lv} · {rules.length} rules · <b style={{ color: '#0f766e' }}>{done} checked</b>{avg !== null ? ` · average ${avg}%` : ''}</div>
-        <div style={{ height: 6, borderRadius: 6, background: '#e2e8f0', marginTop: 4 }}><div style={{ width: `${rules.length ? (done / rules.length) * 100 : 0}%`, height: '100%', background: '#14b8a6', borderRadius: 6 }} /></div>
+        <div className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{lv} · {rules.length} rules · <b style={{ color: 'var(--accent)' }}>{done} checked</b>{avg !== null ? ` · average ${avg}%` : ''}</div>
+        <div style={{ height: 6, borderRadius: 6, background: 'var(--track)', marginTop: 4 }}><div style={{ width: `${rules.length ? (done / rules.length) * 100 : 0}%`, height: '100%', background: '#14b8a6', borderRadius: 6 }} /></div>
       </div>
       {!rules.length && <div className="notice" style={{ marginTop: 10 }}>The {lv} rules are being added. Start with the levels that are ready.</div>}
       {topicsFor(lv).map((t) => (
         <div key={t.topic}>
-          <div style={{ fontWeight: 800, margin: '14px 4px 2px', color: '#134e4a' }}>{t.topic}</div>
+          <div style={{ fontWeight: 800, margin: '14px 4px 2px', color: 'var(--ink)' }}>{t.topic}</div>
           {t.rules.map((r) => {
             const isOpen = open === r.id; const b = checks['grammar:' + r.id];
             return (
               <div key={r.id} className="card" style={{ margin: '8px 0', padding: '12px 14px' }}>
-                <button onClick={() => setOpen(isOpen ? null : r.id)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', textAlign: 'left', background: 'none', border: 0, fontWeight: 800, color: '#134e4a', fontSize: 15, minHeight: 36 }}>
-                  <span>{r.title}</span><span>{typeof b === 'number' ? <span style={{ color: b >= 70 ? '#15803d' : '#b45309', marginRight: 8 }}>{b}% ✓</span> : null}{isOpen ? '▾' : '▸'}</span>
+                <button onClick={() => setOpen(isOpen ? null : r.id)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', textAlign: 'left', background: 'none', border: 0, fontWeight: 800, color: 'var(--ink)', fontSize: 15, minHeight: 36 }}>
+                  <span>{r.title}</span><span>{typeof b === 'number' ? <span style={{ color: b >= 70 ? 'var(--okink)' : 'var(--warnink)', marginRight: 8 }}>{b}% ✓</span> : null}{isOpen ? '▾' : '▸'}</span>
                 </button>
                 {isOpen && (
                   <div style={{ fontSize: 14 }}>
-                    {box('#ecfdfa', 'Rule', r.rule)}
-                    {box('#eef6ff', 'Example', r.example)}
-                    {box('#fff7e6', 'Real life', r.real)}
-                    {box('#fff1f1', 'Common mistake', <span>✗ <s>{r.wrong}</s><br />✓ <b>{r.right}</b></span>)}
+                    {box('var(--tint)', 'Rule', r.rule)}
+                    {box('var(--tint)', 'Example', r.example)}
+                    {box('var(--warnbg)', 'Real life', r.real)}
+                    {box('var(--badbg)', 'Common mistake', <span>✗ <s>{r.wrong}</s><br />✓ <b>{r.right}</b></span>)}
                     <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                       <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(`${r.example} ... ${r.real.replace(/^[^:]*: /, '')}`.replace(/"/g, '')); }}>🔊 Hear examples</button>
                     </div>

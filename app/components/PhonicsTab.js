@@ -36,7 +36,7 @@ export default function PhonicsTab({ progress, refresh }) {
         <button className="btn ghost btn-sm" onClick={() => { stopSpeak(); setSel(null); }}>← All 44 sounds</button>
         <div className="card" style={{ marginTop: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 44, fontWeight: 800, fontFamily: 'Georgia,serif', color: '#10375c' }}>/{cur.sym}/</div>
+            <div style={{ fontSize: 44, fontWeight: 800, fontFamily: 'Georgia,serif', color: 'var(--ink)' }}>/{cur.sym}/</div>
             <div>
               <div style={{ fontWeight: 800, fontSize: 18 }}>“{soundName(cur.sym)[0]}”</div>
               <div className="muted" style={{ fontSize: 12 }}>{soundName(cur.sym)[1]}</div>
@@ -51,7 +51,7 @@ export default function PhonicsTab({ progress, refresh }) {
           <p style={{ margin: 0 }}>{cur.how}</p>
           <h3 style={{ margin: '12px 0 4px' }}>Practice words</h3>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            {cur.words.map((w) => <span key={w} className="pill" style={{ background: '#e6fffb', border: '1px solid #99e6dc', borderRadius: 999, padding: '6px 14px', fontWeight: 700 }}>{w}</span>)}
+            {cur.words.map((w) => <span key={w} className="pill" style={{ background: 'var(--tint)', border: '1px solid var(--tealline)', borderRadius: 999, padding: '6px 14px', fontWeight: 700 }}>{w}</span>)}
             <button className="btn btn-sm" onClick={() => hear(cur.words)}>🔊 Hear the words</button>
           </div>
           <div className="notice" style={{ marginTop: 12 }}><b>Common mistake:</b> {cur.mistake}</div>
@@ -92,10 +92,10 @@ export default function PhonicsTab({ progress, refresh }) {
           <h3 style={{ marginTop: 0 }}>{g.name} <span className="muted" style={{ fontWeight: 500 }}>({g.n})</span></h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(68px,1fr))', gap: 8 }}>
             {SOUNDS.filter((s) => s.group === g.id).map((s) => (
-              <button key={s.sym} onClick={() => setSel(s.sym)} style={{ minHeight: 78, borderRadius: 14, border: '2px solid ' + (s.voiced ? '#14b8a6' : '#f59e0b'), background: s.voiced ? '#ecfdfa' : '#fffbeb', fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: '#10375c' }} aria-label={`Sound ${s.sym}`}>
-                /{s.sym}/{typeof checks['phonics:' + s.sym] === 'number' && <span style={{ fontSize: 12, color: checks['phonics:' + s.sym] >= 70 ? '#15803d' : '#b45309' }}> ✓</span>}
-                <div style={{ fontFamily: 'Arial,sans-serif', fontSize: 11, fontWeight: 700, color: '#0f766e', lineHeight: 1.1 }}>{soundName(s.sym)[0]}</div>
-                <div style={{ fontFamily: 'inherit', fontSize: 11, fontWeight: 600, color: '#51606f' }}>{s.words[0]}</div>
+              <button key={s.sym} onClick={() => setSel(s.sym)} style={{ minHeight: 78, borderRadius: 14, border: '2px solid ' + (s.voiced ? '#14b8a6' : 'var(--warnink)'), background: s.voiced ? 'var(--tint)' : 'var(--warnbg)', fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: 'var(--ink)' }} aria-label={`Sound ${s.sym}`}>
+                /{s.sym}/{typeof checks['phonics:' + s.sym] === 'number' && <span style={{ fontSize: 12, color: checks['phonics:' + s.sym] >= 70 ? 'var(--okink)' : 'var(--warnink)' }}> ✓</span>}
+                <div style={{ fontFamily: 'Arial,sans-serif', fontSize: 11, fontWeight: 700, color: 'var(--accent)', lineHeight: 1.1 }}>{soundName(s.sym)[0]}</div>
+                <div style={{ fontFamily: 'inherit', fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>{s.words[0]}</div>
               </button>
             ))}
           </div>

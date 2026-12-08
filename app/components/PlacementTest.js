@@ -80,7 +80,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
           <h3 style={{ margin: 0 }}>Your level: {LNAME[pl?.level]}</h3>
           <p className="muted" style={{ margin: '4px 0' }}>{pl?.correct} of {pl?.n} right · saved to Progress and your reports</p>
         </div>
-        {Object.entries(pl?.skills || {}).map(([k, v]) => (<div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}><span style={{ width: 90, fontWeight: 700, fontSize: 13 }}>{k}</span><div style={{ flex: 1, height: 12, background: '#e2e8f0', borderRadius: 6 }}><div style={{ width: v + '%', height: 12, background: '#14b8a6', borderRadius: 6 }} /></div><span style={{ width: 62, fontSize: 12 }}>{v}% · {pl?.skillLevels?.[k] || ''}</span></div>))}
+        {Object.entries(pl?.skills || {}).map(([k, v]) => (<div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}><span style={{ width: 90, fontWeight: 700, fontSize: 13 }}>{k}</span><div style={{ flex: 1, height: 12, background: 'var(--track)', borderRadius: 6 }}><div style={{ width: v + '%', height: 12, background: '#14b8a6', borderRadius: 6 }} /></div><span style={{ width: 62, fontSize: 12 }}>{v}% · {pl?.skillLevels?.[k] || ''}</span></div>))}
         {pl && pl.speakingTested === false && <p className="notice" style={{ margin: '4px 0', fontSize: 13 }}>Speaking was not tested (no microphone or speech recognition), so this level is the average of the other four skills. Retake on Chrome with the microphone allowed to include speaking.</p>}
         {pl?.speakingTested && <p className="muted" style={{ fontSize: 12.5, margin: '4px 0' }}>Speaking is scored from what your browser heard, so it is approximate.</p>}
         {pl?.capped && <p className="muted" style={{ fontSize: 13, margin: '4px 0' }}>Your skills are far apart. Your level is their average, so practise your weakest skill to move up.</p>}
@@ -92,25 +92,25 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
   const n = asked.length + 1; const isS = cur.sk === 'S';
   return (
     <div className="card" style={{ border: '2px solid #14b8a6' }}>
-      <div style={{ height: 10, background: '#e2e8f0', borderRadius: 6 }}><div style={{ height: 10, borderRadius: 6, background: '#0f766e', width: Math.round((asked.length / maxQ(order)) * 100) + '%' }} /></div>
+      <div style={{ height: 10, background: 'var(--track)', borderRadius: 6 }}><div style={{ height: 10, borderRadius: 6, background: '#0f766e', width: Math.round((asked.length / maxQ(order)) * 100) + '%' }} /></div>
       <p className="muted" style={{ margin: '6px 0' }}>Question {n} of {maxQ(order)} · {SKILL_NAME[cur.sk]}</p>
       {cur.sk === 'R' && <div className="notice" style={{ margin: '4px 0 8px' }}>{cur.text}</div>}
       {cur.sk === 'L' && <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(cur.text); }} style={{ marginBottom: 8 }}>🔊 Listen (tap again to repeat)</button>}
       <div style={{ fontWeight: 800, fontSize: 16, margin: '6px 0' }}>{cur.q}</div>
       {isS ? (
         <div>
-          <div style={{ fontSize: 22, fontWeight: 800, margin: '6px 0', padding: '10px 12px', background: '#fffbeb', border: '2px solid #f59e0b', borderRadius: 12 }}>{cur.text}</div>
+          <div style={{ fontSize: 22, fontWeight: 800, margin: '6px 0', padding: '10px 12px', background: 'var(--warnbg)', border: '2px solid var(--warnink)', borderRadius: 12 }}>{cur.text}</div>
           <div style={{ display: 'flex', gap: 8, margin: '6px 0' }}>
             <button className="btn btn-sm ghost" onClick={() => { unlockSpeech(); speak(cur.text); }}>🔊 Hear it</button>
             <button className="btn btn-sm" disabled={listening} onClick={listen}>{listening ? '… listening' : '🎤 Say it'}</button>
           </div>
           {heardNow && <p style={{ margin: '4px 0' }}>Heard: <b>{heardNow.text || '(nothing clear)'}</b> <span className="muted">· tap Next, or the mic to try again</span></p>}
-          {smsg && <p style={{ color: '#b91c1c', margin: '4px 0' }}>{smsg}</p>}
+          {smsg && <p style={{ color: 'var(--badink)', margin: '4px 0' }}>{smsg}</p>}
           <p className="muted" style={{ fontSize: 12, margin: '4px 0' }}>Speaking is scored from what your browser's speech recognition heard, so it is approximate.</p>
           <button className="btn btn-sm ghost" onClick={skipSpeaking}>Skip speaking (no microphone)</button>
         </div>
-      ) : cur.o.map((o, i) => (<button key={i} className="quiz-opt" onClick={() => setPick(i)} style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6, border: pick === i ? '2px solid #0f766e' : '2px solid #99f6e4', background: pick === i ? '#ccfbf1' : '#fff', borderRadius: 12, padding: '8px 12px', fontWeight: 600 }}>{o}</button>))}
-      {err && <p style={{ color: '#b91c1c' }}>{err}</p>}
+      ) : cur.o.map((o, i) => (<button key={i} className="quiz-opt" onClick={() => setPick(i)} style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6, border: pick === i ? '2px solid var(--accent)' : '2px solid var(--tealline)', background: pick === i ? 'var(--tint2)' : 'var(--card)', borderRadius: 12, padding: '8px 12px', fontWeight: 600 }}>{o}</button>))}
+      {err && <p style={{ color: 'var(--badink)' }}>{err}</p>}
       <button className="btn" disabled={(isS ? !heardNow : pick < 0) || busy} onClick={next} style={{ marginTop: 8, width: '100%' }}>{busy ? 'Saving…' : 'Next'}</button>
       <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>No going back. Take your best guess if unsure.</p>
     </div>

@@ -7,7 +7,7 @@ import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
 
 const hear = (words) => { unlockSpeech(); speak(words.join('. ... ') + '.'); };
-const chip = { background: '#e6fffb', border: '1px solid #99e6dc', borderRadius: 999, padding: '6px 14px', fontWeight: 700 };
+const chip = { background: 'var(--tint)', border: '1px solid var(--tealline)', borderRadius: 999, padding: '6px 14px', fontWeight: 700 };
 
 export default function WordPatterns({ checks, refresh, speakBest = {} }) {
   const [sel, setSel] = useState(null);
@@ -26,8 +26,8 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
               <p>The five vowel letters a, e, i, o, u can say a <b>short</b> sound, a <b>long</b> sound (their name), or other sounds. The pattern of the word tells you which one.</p>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                  <thead><tr style={{ background: '#f0fdfa' }}><th style={{ textAlign: 'left', padding: 6 }}>Letter</th><th style={{ textAlign: 'left', padding: 6 }}>Short</th><th style={{ textAlign: 'left', padding: 6 }}>Long</th><th style={{ textAlign: 'left', padding: 6 }}>Also</th></tr></thead>
-                  <tbody>{VOWELS.map((v) => (<tr key={v.letter} style={{ borderTop: '1px solid #e2e8f0' }}><td style={{ padding: 6, fontWeight: 800, fontSize: 20 }}>{v.letter}</td><td style={{ padding: 6 }}>{v.short[0]} {v.short[1]}</td><td style={{ padding: 6 }}>{v.long[0]} {v.long[1]}</td><td style={{ padding: 6 }}>{v.other[0]}</td></tr>))}</tbody>
+                  <thead><tr style={{ background: 'var(--tint)' }}><th style={{ textAlign: 'left', padding: 6 }}>Letter</th><th style={{ textAlign: 'left', padding: 6 }}>Short</th><th style={{ textAlign: 'left', padding: 6 }}>Long</th><th style={{ textAlign: 'left', padding: 6 }}>Also</th></tr></thead>
+                  <tbody>{VOWELS.map((v) => (<tr key={v.letter} style={{ borderTop: '1px solid var(--track)' }}><td style={{ padding: 6, fontWeight: 800, fontSize: 20 }}>{v.letter}</td><td style={{ padding: 6 }}>{v.short[0]} {v.short[1]}</td><td style={{ padding: 6 }}>{v.long[0]} {v.long[1]}</td><td style={{ padding: 6 }}>{v.other[0]}</td></tr>))}</tbody>
                 </table>
               </div>
               <h3>Two rules to remember</h3>
@@ -42,7 +42,7 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
             <>
               <div className="muted" style={{ fontSize: 12.5 }}>Level {p.level}</div>
               <h2 style={{ margin: '2px 0' }}>{p.name}</h2>
-              <div style={{ fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: '#10375c', margin: '4px 0 8px' }}>{p.shape}</div>
+              <div style={{ fontFamily: 'Georgia,serif', fontSize: 24, fontWeight: 800, color: 'var(--ink)', margin: '4px 0 8px' }}>{p.shape}</div>
               <p style={{ marginTop: 0 }}>{p.what}</p>
               <h3 style={{ margin: '10px 0 4px' }}>How to decode</h3>
               <ol style={{ paddingLeft: 20, margin: 0 }}>{p.steps.map((s, i) => <li key={i} style={{ marginBottom: 3 }}>{s}</li>)}</ol>
@@ -73,9 +73,9 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
         <div key={lv} className="card" style={{ marginTop: 10 }}>
           <h3 style={{ marginTop: 0 }}>Level {lv}</h3>
           {PATTERNS.filter((p) => p.level === lv).map((p) => (
-            <button key={p.id} onClick={() => setSel(p.id)} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', padding: '10px 12px', margin: '6px 0', borderRadius: 12, border: '2px solid #99e6dc', background: '#f0fdfa', minHeight: 48 }}>
+            <button key={p.id} onClick={() => setSel(p.id)} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', padding: '10px 12px', margin: '6px 0', borderRadius: 12, border: '2px solid var(--tealline)', background: 'var(--tint)', minHeight: 48 }}>
               <span><b>{p.name}</b><br /><span className="muted" style={{ fontSize: 12.5 }}>{p.shape} · {p.words.slice(0, 3).join(', ')}</span></span>
-              <span style={{ color: '#15803d', fontWeight: 800 }}>{typeof best('pattern:' + p.id) === 'number' ? best('pattern:' + p.id) + '% ✓' : '›'}</span>
+              <span style={{ color: 'var(--okink)', fontWeight: 800 }}>{typeof best('pattern:' + p.id) === 'number' ? best('pattern:' + p.id) + '% ✓' : '›'}</span>
             </button>
           ))}
         </div>

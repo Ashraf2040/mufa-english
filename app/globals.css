@@ -2,6 +2,7 @@
    variables below are the same tokens. Teal is the only primary;
    red (#b91c1c) is reserved for destructive actions (.btn.danger). */
 :root {
+  --tint: #f0fdfa; --tint2: #ccfbf1; --tealline: #99f6e4; --warnbg: #fffbeb; --warnline: #fde68a; --warnink: #92400e; --okbg: #dcfce7; --okink: #166534; --badbg: #fee2e2; --badink: #b91c1c; --track: #e2e8f0; --accent: #0f766e;
   --teal: #0f766e;
   --teal-dark: #0b5e57;
   --teal-light: #ccfbf1;
@@ -254,7 +255,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 
 /* ---------- dark mode ---------- */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --bg: #0b1f1e; --card: #123332; --ink: #e6fffa; --muted: #a7c4c0; --line: #1f4d4a; }
+  :root:not([data-theme="light"]) { --bg: #0b1f1e; --card: #123332; --ink: #e6fffa; --muted: #b6d2ce; --line: #1f4d4a; --tint: #0f2f2d; --tint2: #14504b; --tealline: #2a7a72; --warnbg: #3a2e0b; --warnline: #7a5d12; --warnink: #fcd34d; --okbg: #12402a; --okink: #86efac; --badbg: #4a1a1a; --badink: #fca5a5; --track: #2b5753; --accent: #5eead4; --teal-light: #14504b; }
   :root:not([data-theme="light"]) body { background: var(--bg); }
   :root:not([data-theme="light"]) .app { background: var(--bg); }
   :root:not([data-theme="light"]) .bottomnav { background: #123332; }
@@ -267,7 +268,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
   :root:not([data-theme="light"]) .level-card { background: #123332; }
   :root:not([data-theme="light"]) .mia3d-wrap { background: #0b1f1e; }
 }
-[data-theme="dark"] { --bg: #0b1f1e; --card: #123332; --ink: #e6fffa; --muted: #a7c4c0; --line: #1f4d4a; }
+[data-theme="dark"] { --bg: #0b1f1e; --card: #123332; --ink: #e6fffa; --muted: #b6d2ce; --line: #1f4d4a; --tint: #0f2f2d; --tint2: #14504b; --tealline: #2a7a72; --warnbg: #3a2e0b; --warnline: #7a5d12; --warnink: #fcd34d; --okbg: #12402a; --okink: #86efac; --badbg: #4a1a1a; --badink: #fca5a5; --track: #2b5753; --accent: #5eead4; --teal-light: #14504b; }
 [data-theme="dark"] body { background: var(--bg); }
 [data-theme="dark"] .app { background: var(--bg); }
 [data-theme="dark"] .bottomnav { background: #123332; }
@@ -280,6 +281,33 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 [data-theme="dark"] .level-card { background: #123332; }
 [data-theme="dark"] .mia3d-wrap { background: #0b1f1e; }
 [data-theme="dark"] .topbar-menu button[role="menuitem"]:hover { background: #1f4d4a; }
+
+/* ---- dark mode text, surfaces and states (both the system dark mode and the manual toggle) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .notice { background: var(--warnbg); border-color: var(--warnline); color: var(--warnink); }
+  :root:not([data-theme="light"]) .btn.ghost { color: var(--accent); border-color: var(--accent); }
+  :root:not([data-theme="light"]) .btn.soft, :root:not([data-theme="light"]) .pill { background: var(--tint2); color: #e6fffa; }
+  :root:not([data-theme="light"]) .stat b { color: var(--accent); }
+  :root:not([data-theme="light"]) .stat { background: var(--card); }
+  :root:not([data-theme="light"]) .level-card { background: linear-gradient(150deg, var(--card), var(--tint)); color: var(--ink); }
+  :root:not([data-theme="light"]) .level-card.sel { background: linear-gradient(150deg, var(--teal), #14b8a6); color: #fff; }
+  :root:not([data-theme="light"]) .level-card b { color: var(--ink); }
+  :root:not([data-theme="light"]) .level-card.sel b { color: #fff; }
+  :root:not([data-theme="light"]) .card h2, :root:not([data-theme="light"]) .card h3 { color: var(--ink); }
+  :root:not([data-theme="light"]) a { color: var(--accent); }
+  :root:not([data-theme="light"]) .btn.ghost:hover { background: var(--tint); }
+}
+[data-theme="dark"] .notice { background: var(--warnbg); border-color: var(--warnline); color: var(--warnink); }
+[data-theme="dark"] .btn.ghost { color: var(--accent); border-color: var(--accent); }
+[data-theme="dark"] .btn.soft, [data-theme="dark"] .pill { background: var(--tint2); color: #e6fffa; }
+[data-theme="dark"] .stat b { color: var(--accent); }
+[data-theme="dark"] .stat { background: var(--card); }
+[data-theme="dark"] .level-card { background: linear-gradient(150deg, var(--card), var(--tint)); color: var(--ink); }
+[data-theme="dark"] .level-card.sel { background: linear-gradient(150deg, var(--teal), #14b8a6); color: #fff; }
+[data-theme="dark"] .level-card b { color: var(--ink); }
+[data-theme="dark"] .level-card.sel b { color: #fff; }
+[data-theme="dark"] .card h2, [data-theme="dark"] .card h3 { color: var(--ink); }
+[data-theme="dark"] a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

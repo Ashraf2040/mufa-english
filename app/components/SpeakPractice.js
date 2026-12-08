@@ -35,14 +35,14 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
   };
   const shown = Object.values(res).filter((x) => typeof x.score === 'number');
   return (
-    <div style={{ marginTop: 12, border: '2px solid #f59e0b', borderRadius: 16, padding: 12, background: '#fffbeb' }}>
+    <div style={{ marginTop: 12, border: '2px solid var(--warnink)', borderRadius: 16, padding: 12, background: 'var(--warnbg)' }}>
       <h3 style={{ margin: '0 0 4px' }}>🎤 Say it {typeof best === 'number' && <span className="muted" style={{ fontWeight: 600, fontSize: 13 }}>· best average {best}%</span>}</h3>
       <p className="muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>Tap the mic and say the word. The app uses your browser&apos;s speech recognition. It guesses a real word from what it hears, so scores are approximate and are not a teacher&apos;s ear.</p>
       {!supported && <div className="notice" style={{ margin: '0 0 8px' }}>This browser cannot listen to you (iPhone Safari often cannot). You can still tap &quot;Hear it&quot; and say the words out loud. For a score, use Chrome on Android or on a computer.</div>}
       {words.map((w) => {
         const r = res[w];
         return (
-          <div key={w} style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: 12, padding: '8px 10px', marginBottom: 8 }}>
+          <div key={w} style={{ background: 'var(--card)', border: '1px solid var(--warnline)', borderRadius: 12, padding: '8px 10px', marginBottom: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 22, fontWeight: 800, flex: 1 }}>{w}</span>
               <button className="btn btn-sm ghost" onClick={() => hear(w)}>🔊 Hear it</button>
@@ -50,17 +50,17 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
             </div>
             {r && (
               <div style={{ marginTop: 6 }}>
-                <div>Heard: <b style={{ color: r.score >= 90 ? '#15803d' : '#b45309' }}>{r.heard || '(nothing clear)'}</b> · Score <b>{r.score}</b>{r.saving ? ' · saving…' : r.saved ? ' · saved' : ''}</div>
-                <div style={{ display: 'flex', gap: 4, margin: '6px 0' }}>{r.marks.map((m, i) => (<span key={i} style={{ width: 28, height: 34, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18, background: m.ok ? '#dcfce7' : '#fee2e2', color: m.ok ? '#166534' : '#b91c1c' }}>{m.c}</span>))}</div>
-                {r.score < 100 && <div style={{ fontSize: 13, background: '#fef2f2', borderRadius: 8, padding: '6px 8px' }}>{r.score >= 90 ? 'Very close.' : 'Red letters are the parts that did not match.'} {tip}</div>}
-                {r.score === 100 && <div style={{ fontSize: 13, color: '#166534' }}>Heard correctly. Well done.</div>}
-                {r.err && <div style={{ fontSize: 12, color: '#b91c1c' }}>{r.err}</div>}
+                <div>Heard: <b style={{ color: r.score >= 90 ? 'var(--okink)' : 'var(--warnink)' }}>{r.heard || '(nothing clear)'}</b> · Score <b>{r.score}</b>{r.saving ? ' · saving…' : r.saved ? ' · saved' : ''}</div>
+                <div style={{ display: 'flex', gap: 4, margin: '6px 0' }}>{r.marks.map((m, i) => (<span key={i} style={{ width: 28, height: 34, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18, background: m.ok ? 'var(--okbg)' : 'var(--badbg)', color: m.ok ? 'var(--okink)' : 'var(--badink)' }}>{m.c}</span>))}</div>
+                {r.score < 100 && <div style={{ fontSize: 13, background: 'var(--badbg)', borderRadius: 8, padding: '6px 8px' }}>{r.score >= 90 ? 'Very close.' : 'Red letters are the parts that did not match.'} {tip}</div>}
+                {r.score === 100 && <div style={{ fontSize: 13, color: 'var(--okink)' }}>Heard correctly. Well done.</div>}
+                {r.err && <div style={{ fontSize: 12, color: 'var(--badink)' }}>{r.err}</div>}
               </div>
             )}
           </div>
         );
       })}
-      {msg && <p style={{ color: '#b91c1c', margin: '4px 0' }}>{msg}</p>}
+      {msg && <p style={{ color: 'var(--badink)', margin: '4px 0' }}>{msg}</p>}
       {shown.length > 0 && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>This session: {Math.round(shown.reduce((a, b) => a + b.score, 0) / shown.length)} average over {shown.length} word{shown.length > 1 ? 's' : ''}.</p>}
     </div>
   );
