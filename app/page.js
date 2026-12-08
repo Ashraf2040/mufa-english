@@ -20,6 +20,7 @@ import { speak, stopSpeak, getRecognizer, sayReham, isMuted, setMuted, unlockSpe
 import InterviewTab from './components/InterviewTab';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
+import PlacementTest from './components/PlacementTest';
 
 function levelCompletion(progress, lv) {
   const total = LESSONS.filter((l) => l.level === lv).length || 12;
@@ -253,7 +254,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
 }
 
 function LearnTab({ user, progress, refresh, onReport, lite3D }) {
-  const [level, setLevel] = useState('A1');
+  const [level, setLevel] = useState(progress?.placement?.level || 'A1');
   const [skill, setSkill] = useState('Listening');
   const [lesson, setLesson] = useState(null);
   const [letter, setLetter] = useState(PHONICS[0]);
@@ -282,6 +283,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
   }
   return (
     <div>
+      <PlacementTest progress={progress} refresh={refresh} onLevel={(l) => l && setLevel(l)} />
       <h2 style={{ margin: '4px 0 10px' }}>Learn — pick your level</h2>
       <div className="level-grid">
         {LEVELS.map((lv) => {
@@ -1210,7 +1212,8 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
           <div className="stat"><b>{progress?.streak || 0} 🔥</b><span>Day streak</span></div>
           <div className="stat"><b>{certs.length}</b><span>Certificates</span></div>
         </div>
-        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'), wp = grp('pattern:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Quick checks</b><br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />🧩 Word patterns: {wp.n} checked{wp.avg !== null ? ` · best average ${wp.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}</div>); })()}
+        <PlacementTest progress={progress} refresh={refresh} />
+        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'), wp = grp('pattern:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Level and quick checks</b><br />🎯 Placement: {progress?.placement ? `${progress.placement.level} (${progress.placement.correct} of ${progress.placement.n} right)` : 'not taken yet'}<br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />🧩 Word patterns: {wp.n} checked{wp.avg !== null ? ` · best average ${wp.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}</div>); })()}
         <h3>Per-level progress</h3>
         {LEVELS.map((lv) => {
           const comp = levelCompletion(progress, lv);
