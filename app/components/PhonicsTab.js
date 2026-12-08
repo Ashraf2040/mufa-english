@@ -4,6 +4,7 @@ import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
+import WordPatterns from './WordPatterns';
 import { phonicsQuiz } from '../data/quickChecks';
 
 const KIND = { own: 'Video for this sound', pair: 'Video that compares this sound with another', set: 'Video that covers this sound in a group' };
@@ -13,6 +14,7 @@ export default function PhonicsTab({ progress, refresh }) {
   const [sel, setSel] = useState(null);
   const [filter, setFilter] = useState('all');
   const [zoom, setZoom] = useState(false);
+  const [mode, setMode] = useState('sounds');
   const list = SOUNDS.filter((s) => filter === 'all' || s.group === filter);
   const cur = sel ? SOUNDS.find((s) => s.sym === sel) : null;
   const svg = useMemo(() => (cur ? mouthSvg(cur.mouth) : ''), [cur]);
@@ -63,8 +65,16 @@ export default function PhonicsTab({ progress, refresh }) {
       </div>
     );
   }
+  const modeBar = (
+    <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+      <button className={'btn btn-sm' + (mode === 'sounds' ? '' : ' ghost')} style={{ flex: 1 }} onClick={() => setMode('sounds')}>🔤 44 sounds</button>
+      <button className={'btn btn-sm' + (mode === 'patterns' ? '' : ' ghost')} style={{ flex: 1 }} onClick={() => setMode('patterns')}>🧩 Word patterns</button>
+    </div>
+  );
+  if (mode === 'patterns') return (<div>{modeBar}<WordPatterns checks={checks} refresh={refresh} /></div>);
   return (
     <div>
+      {modeBar}
       <div className="card">
         <h2 style={{ marginTop: 0 }}>🔤 The 44 sounds of English</h2>
         <p className="muted" style={{ marginTop: 0 }}>{Object.keys(checks).filter((k) => k.startsWith('phonics:')).length} of 44 quick checks done. Tap a sound to see how your mouth and tongue move, hear practice words, and watch a video. Based on British English (RP).</p>

@@ -11,7 +11,7 @@ export default function QuickCheck({ kind, id, title, quiz, best, onSaved }) {
   const submit = async () => {
     setBusy(true); setErr('');
     try {
-      const r = await fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'check', level: null, skill: kind === 'phonics' ? 'Sounds' : 'Grammar', score: 0, detail: { kind, id, title, answers: ans } }) });
+      const r = await fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'check', level: null, skill: kind === 'grammar' ? 'Grammar' : 'Sounds', score: 0, detail: { kind, id, title, answers: ans } }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.message || 'Could not save your score. Try again.');
       setRes(d); if (onSaved) onSaved(d);
