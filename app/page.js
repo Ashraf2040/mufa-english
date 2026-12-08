@@ -19,6 +19,7 @@ import { humanError } from './lib/human-error';
 import { speak, stopSpeak, getRecognizer, sayReham, isMuted, setMuted, unlockSpeech } from './lib/speech';
 import InterviewTab from './components/InterviewTab';
 import PhonicsTab from './components/PhonicsTab';
+import GrammarTab from './components/GrammarTab';
 
 function levelCompletion(progress, lv) {
   const total = LESSONS.filter((l) => l.level === lv).length || 12;
@@ -48,6 +49,7 @@ const TABS = [
   { id: 'progress', label: 'Progress', ico: '📈' },
   { id: 'interview', label: 'Interview', ico: '🎓' },
   { id: 'phonics', label: 'Sounds', ico: '🔤' },
+  { id: 'grammar', label: 'Grammar', ico: '📘' },
 ];
 
 function AuthScreen({ onAuthed, storageError, lite3D }) {
@@ -1416,6 +1418,7 @@ export default function Home() {
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
         {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} onReport={setReport} />}
         {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
+        {tab === 'grammar' && <GrammarTab progress={progress} refresh={refresh} />}
         {tab === 'phonics' && <PhonicsTab progress={progress} refresh={refresh} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
       </div>

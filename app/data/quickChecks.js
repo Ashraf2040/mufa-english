@@ -2,6 +2,7 @@
 // produce the exact same questions and answer positions (the server re-scores; scores are never trusted from the browser).
 import { SOUNDS, soundName } from './phonics44';
 import { PATTERNS, VOWEL_CHECK } from './wordPatterns';
+import { allRules } from './grammar/index';
 const fixed = (seed, rows) => rows.map((r, i) => { const right = r[1][r[2]]; return build(seed + i, r[0], right, r[1].filter((_, j) => j !== r[2])); });
 
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -38,6 +39,7 @@ export function phonicsQuiz(sym) {
 }
 export function getQuiz(kind, id) {
   if (kind === 'phonics') return phonicsQuiz(id);
+  if (kind === 'grammar') { const r = allRules().find((x) => x.id === id); return r ? fixed('gr' + id, r.check) : null; }
   if (kind === 'pattern') { const p = PATTERNS.find((x) => x.id === id); return p ? fixed('pt' + id, p.check) : null; }
   if (kind === 'vowels' && id === 'all') return fixed('vw', VOWEL_CHECK);
   return null;
