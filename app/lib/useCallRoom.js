@@ -103,6 +103,10 @@ export function useCallRoom(roomCode, myName, opts) {
   const materialBytes = useRef(null); // ArrayBuffer of the current material
   const isHostRef = useRef(!!opts.isHost);
   isHostRef.current = !!opts.isHost;
+  const hostId = `mufa-${roomCode}`;
+  const redialTimer = useRef(null);
+  const redialAttempts = useRef(0);
+  const hostRedialRef = useRef(null); // set by the effect; re-dials the host after a drop
 
   const screenShareSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
   const isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
@@ -289,6 +293,9 @@ export function useCallRoom(roomCode, myName, opts) {
     c.on('open', () => {
       conns.current.set(c.peer, c);
       setPeerLinked(true);
+      // A peer link just opened, so any earlier "not found" error is stale.
+      setError(null);
+      if (c.peer === hostId) redialAttempts.current = 0;
       c.send({ type: 'hello', from: nameRef.current });
       // Tell the newcomer my current mic/camera/hand state so their
       // tiles render me correctly even if I toggled before they joined.
@@ -338,8 +345,13 @@ export function useCallRoom(roomCode, myName, opts) {
         if (myScreenRef.current) callScreenTo(m.id);
       }
     });
-    c.on('close', () => drop(c.peer));
-  }, [opts.isHost, upsert, drop, wireCall, callScreenTo, receiveFileChunk, recording]);
+    c.on('close', () => {
+      drop(c.peer);
+      // Guest: the host link dropped (host reloaded or a network blip) —
+      // re-dial automatically instead of stranding the guest alone.
+      if (!isHostRef.current && c.peer === hostId) hostRedialRef.current?.();
+    });
+  }, [opts.isHost, upsert, drop, wireCall, callScreenTo, receiveFileChunk, recording, hostId]);
 
   useEffect(() => {
     let dead = false;
@@ -361,25 +373,45 @@ export function useCallRoom(roomCode, myName, opts) {
         const id = opts.isHost ? `mufa-${roomCode}` : undefined;
         const peer = new PeerCtor(id, { config: { iceServers: ICE } });
         peerRef.current = peer;
+        const dialHost = () => {
+          if (dead || peer.destroyed || opts.isHost) return;
+          if (conns.current.has(hostId)) return;
+          try { wireData(peer.connect(hostId, { reliable: true })); } catch (e) {}
+          if (localRef.current) { try { wireCall(peer.call(hostId, localRef.current)); } catch (e) {} }
+        };
+        const scheduleRedial = () => {
+          if (dead || opts.isHost || redialTimer.current) return;
+          if (redialAttempts.current >= 10) return; // ~30s of trying, then the manual Retry stays
+          redialTimer.current = setTimeout(() => {
+            redialTimer.current = null;
+            if (dead || peer.destroyed || conns.current.has(hostId)) return;
+            redialAttempts.current += 1;
+            dialHost();
+            scheduleRedial();
+          }, 3000);
+        };
+        hostRedialRef.current = scheduleRedial;
         peer.on('open', (pid) => {
           setConnected(true);
-          if (!opts.isHost) {
-            const host = `mufa-${roomCode}`;
-            wireData(peer.connect(host, { reliable: true }));
-            if (stream) wireCall(peer.call(host, stream));
-          }
+          setError(null);
+          redialAttempts.current = 0;
+          dialHost();
         });
         peer.on('connection', (c) => wireData(c));
         peer.on('call', (call) => {
           if (call.metadata?.kind === 'screen') { call.answer(); wireScreenCall(call); return; }
           call.answer(stream || undefined); wireCall(call);
         });
-        peer.on('error', (e) => setError(e.type === 'unavailable-id' ? 'This room code is already in use — pick another code.' : e.type === 'peer-unavailable' ? 'Room not found. Check the code and try again — the host may have left.' : (e.message || 'Connection problem — tap Retry, or try another network.')));
+        peer.on('error', (e) => {
+          if (e.type === 'unavailable-id') setError('This room code is already in use — if you just reloaded the page, wait a few seconds and tap Retry.');
+          else if (e.type === 'peer-unavailable') { setError('Room not found yet — the host may still be joining. Trying again automatically…'); scheduleRedial(); }
+          else setError(e.message || 'Connection problem — tap Retry, or try another network.');
+        });
       } catch (e) {
         setError('The call service could not start in this browser. You can still use the chat once others join — or try another browser.');
       }
     })();
-    return () => { dead = true; leave(); };
+    return () => { dead = true; hostRedialRef.current = null; if (redialTimer.current) { clearTimeout(redialTimer.current); redialTimer.current = null; } leave(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, opts.attempt || 0]);
 
@@ -452,6 +484,8 @@ export function useCallRoom(roomCode, myName, opts) {
     setTimeout(() => drop(id), 200);
   };
   function leave() {
+    hostRedialRef.current = null;
+    if (redialTimer.current) { clearTimeout(redialTimer.current); redialTimer.current = null; }
     try { myScreenRef.current?.getTracks().forEach((t) => t.stop()); } catch (e) {}
     screenCalls.current.forEach((c) => { try { c.close(); } catch (e) {} });
     calls.current.forEach((c) => { try { c.close(); } catch (e) {} });
