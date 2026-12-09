@@ -98,7 +98,7 @@ export function CreateRoomCard({ userName }) {
   return (
     <div className="card">
       <h2>📞 Real Call Room — call a friend</h2>
-      <p className="muted">A real audio/video call between real people (2–4 friends), with Reham as facilitator. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. {TURN_CONFIGURED ? 'A TURN relay is configured, so strict networks can connect too.' : 'Some networks need a TURN server, which is not set up yet — if a friend cannot connect, try another network.'} iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
+      <p className="muted">A real audio/video call between real people (2–4 friends), with Reham as facilitator. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. A free TURN relay is built in, so strict networks (most mobile data) can connect too. iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
       <label>Your name (shown to friends)</label>
       <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={under13} onChange={(e) => setUnder13(e.target.checked)} /> I am under 13 — my parent or teacher approved this call</label>
@@ -128,9 +128,9 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
   const first = firstName({ name });
   const [attempt, setAttempt] = useState(0);
   const room = useCallRoom(code, name, { video, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaDenied, turnConfigured } = room;
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaDenied, peerLinked, turnConfigured } = room;
   // Honest connecting state: if the peer has not connected after 10s,
-  // say why (TURN) and offer a Retry instead of spinning forever.
+  // say why and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
   useEffect(() => {
     setSlowConnect(false);
@@ -138,6 +138,17 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     const t = setTimeout(() => setSlowConnect(true), 10000);
     return () => clearTimeout(t);
   }, [connected, error, attempt]);
+  // Honest link state for guests: the call server answered, but no data
+  // channel to the host opened. Before, this hung on "Waiting for
+  // friends…" forever with no explanation. After 12s, say what is wrong
+  // and offer a Retry.
+  const [linkStuck, setLinkStuck] = useState(false);
+  useEffect(() => {
+    setLinkStuck(false);
+    if (isHost || !connected || peerLinked || error) return undefined;
+    const t = setTimeout(() => setLinkStuck(true), 12000);
+    return () => clearTimeout(t);
+  }, [isHost, connected, peerLinked, error, attempt]);
   const { screenRemotes, myScreen, isSharingScreen, startScreenShare, stopScreenShare, screenShareSupported, isIOS,
     stage, broadcastStage, material, materialBytes, shareMaterial, setMaterialPage, stopMaterial,
     boardStrokes, boardLocked, pushStroke, clearBoard, setBoardLock, openWhiteboard,
@@ -260,9 +271,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
       <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : 'Connecting…'}</p>
       {!connected && !error && slowConnect && (
         <div className="notice" role="status">
-          <b>Still connecting…</b> {turnConfigured
-            ? 'The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.'
-            : 'Some networks need a TURN relay server, which is not set up yet. If this keeps spinning, try another network (for example mobile data).'}
+          <b>Still connecting…</b> The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.
           <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
         </div>
       )}
@@ -270,6 +279,12 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         <div className="error" role="alert">
           {error}
           <div style={{ marginTop: 8 }}><button className="btn ghost btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry</button></div>
+        </div>
+      )}
+      {linkStuck && !error && (
+        <div className="notice" role="status">
+          <b>Cannot reach your friend yet.</b> You are connected to the call server, but the direct link to the room is being blocked by the network. Tap Retry — if it keeps failing, both of you should try another network (mobile data often works).
+          <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
         </div>
       )}
       {mediaDenied && !error && (
@@ -378,7 +393,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
           <button className="btn" onClick={sendChat}>Send</button>
         </div>
       </div>
-      <p className="small">Best for 2–4 people. {turnConfigured ? 'A TURN relay is configured for strict networks.' : 'Some networks need a TURN relay (not set up yet).'} iOS Safari needs a tap before audio plays.</p>
+      <p className="small">Best for 2–4 people. A free TURN relay is built in so strict networks (most mobile data) can connect. iOS Safari needs a tap before audio plays.</p>
     </div>
   );
 }

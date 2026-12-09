@@ -1,8 +1,10 @@
-// Real peer-to-peer call room (PeerJS mesh, 2-4 people). Google STUN only —
-// no TURN credentials exist, so some strict networks cannot connect; the
-// UI states this honestly. Host owns the room id; guests dial the host,
-// then the host introduces members via `intro` — guests then dial each
-// other (mesh completed in wireData below).
+// Real peer-to-peer call room (PeerJS mesh, 2-4 people). ICE always
+// includes a TURN relay (see ICE below) so strict NATs can connect;
+// guests who still cannot open a peer link get an honest notice with a
+// Retry instead of an endless "Waiting for friends…". Host owns the
+// room id; guests dial the host, then the host introduces members via
+// `intro` — guests then dial each other (mesh completed in wireData
+// below).
 //
 // Zoom-style extras, all peer-to-peer over the same mesh (nothing is
 // uploaded or stored server-side):
@@ -23,18 +25,41 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// ICE servers. Google STUN covers open networks, but most mobile data and
+// many home routers sit behind strict (symmetric) NATs, so peer links then
+// fail silently — the room hangs on "Waiting for friends…" forever. A TURN
+// relay is therefore ALWAYS configured: two verified free community relays
+// (UDP + TCP on 3478) are bundled so the room works out of the box. For a
+// production relay with TLS on port 443 (best for locked-down networks),
+// create a free Metered account (relay.metered.ca) and set
+// NEXT_PUBLIC_TURN_URL / NEXT_PUBLIC_TURN_USERNAME /
+// NEXT_PUBLIC_TURN_CREDENTIAL at build time — those then REPLACE the
+// community relays.
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
-// Optional free TURN server (e.g. Metered free tier or a coturn install),
-// injected at build time. Without it, strict NATs cannot connect and the
-// UI says so honestly after a few seconds of "Connecting…".
+const COMMUNITY_TURN = [
+  {
+    urls: ['turn:188.40.107.24:3478?transport=udp', 'turn:188.40.107.24:3478?transport=tcp'],
+    username: 'M9DRVaByiujoXeuYAAAG',
+    credential: 'TpHR9HQNZ8taxjb3',
+  },
+  {
+    urls: 'turn:146.190.244.213:3478?transport=udp',
+    username: 'quickblox',
+    credential: 'baccb97ba2d92d71e26eb9886da5f1e0',
+  },
+];
 if (process.env.NEXT_PUBLIC_TURN_URL) {
   ICE.push({
     urls: process.env.NEXT_PUBLIC_TURN_URL,
     username: process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
     credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
   });
+} else {
+  ICE.push(...COMMUNITY_TURN);
 }
-export const TURN_CONFIGURED = !!process.env.NEXT_PUBLIC_TURN_URL;
+// A relay is always present now (env override or the bundled community
+// relays), so the UI no longer says TURN is "not set up".
+export const TURN_CONFIGURED = true;
 const FILE_CHUNK = 64 * 1024;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -58,6 +83,7 @@ export function useCallRoom(roomCode, myName, opts) {
   const [cameraOff, setCameraOff] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
   const [hands, setHands] = useState({}); // peerId -> true while their hand is up
+  const [peerLinked, setPeerLinked] = useState(false); // true once any peer data channel has opened
   const stateRef = useRef({ camOff: false, muted: false, hand: false });
   const peerRef = useRef(null);
   const conns = useRef(new Map());
@@ -262,6 +288,7 @@ export function useCallRoom(roomCode, myName, opts) {
   const wireData = useCallback((c) => {
     c.on('open', () => {
       conns.current.set(c.peer, c);
+      setPeerLinked(true);
       c.send({ type: 'hello', from: nameRef.current });
       // Tell the newcomer my current mic/camera/hand state so their
       // tiles render me correctly even if I toggled before they joined.
@@ -347,7 +374,7 @@ export function useCallRoom(roomCode, myName, opts) {
           if (call.metadata?.kind === 'screen') { call.answer(); wireScreenCall(call); return; }
           call.answer(stream || undefined); wireCall(call);
         });
-        peer.on('error', (e) => setError(e.type === 'unavailable-id' ? 'This room code is already in use — pick another code.' : e.type === 'peer-unavailable' ? 'Room not found. Check the code and try again.' : (e.message || (TURN_CONFIGURED ? 'Connection problem — tap Retry, or try another network.' : 'Connection problem. This network may need a TURN server, which is not set up — try another network.'))));
+        peer.on('error', (e) => setError(e.type === 'unavailable-id' ? 'This room code is already in use — pick another code.' : e.type === 'peer-unavailable' ? 'Room not found. Check the code and try again — the host may have left.' : (e.message || 'Connection problem — tap Retry, or try another network.')));
       } catch (e) {
         setError('The call service could not start in this browser. You can still use the chat once others join — or try another browser.');
       }
@@ -431,6 +458,11 @@ export function useCallRoom(roomCode, myName, opts) {
     conns.current.forEach((c) => { try { c.close(); } catch (e) {} });
     try { peerRef.current?.destroy(); } catch (e) {}
     localRef.current?.getTracks().forEach((t) => t.stop());
+    // Clear the connection maps so a Retry (attempt change) starts clean
+    // instead of keeping dead connections from the destroyed peer.
+    conns.current.clear();
+    calls.current.clear();
+    screenCalls.current.clear();
   }
   return {
     local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave,
@@ -442,6 +474,7 @@ export function useCallRoom(roomCode, myName, opts) {
     recording, broadcastRecording,
     activeSpeaker,
     mediaDenied,
+    peerLinked,
     turnConfigured: TURN_CONFIGURED,
   };
 }
