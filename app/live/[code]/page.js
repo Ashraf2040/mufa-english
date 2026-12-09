@@ -17,6 +17,7 @@ export default function LiveRoomPage({ params, searchParams }) {
   const name = String(searchParams?.name || '').trim();
   const isHost = searchParams?.host === '1';
   const video = searchParams?.video !== '0';
+  const coach = searchParams?.coach === '1';
   return (
     <main className="main" style={{ maxWidth: 860, margin: '0 auto' }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 4px 4px' }}>
@@ -24,7 +25,7 @@ export default function LiveRoomPage({ params, searchParams }) {
         <span className="muted" style={{ marginLeft: 'auto' }}><a href="/">← Back to Home</a></span>
       </header>
       <Suspense fallback={<div className="card"><p className="muted">Loading the call room…</p></div>}>
-        <RoomClient code={code} initialName={name} isHost={isHost} video={video} />
+        <RoomClient code={code} initialName={name} isHost={isHost} video={video} coach={coach} />
       </Suspense>
     </main>
   );

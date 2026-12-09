@@ -93,14 +93,17 @@ export function CreateRoomCard({ userName }) {
   const [video, setVideo] = useState(true);
   const [copied, setCopied] = useState(false);
   const [under13, setUnder13] = useState(false);
+  const [coach, setCoach] = useState(false);
   function make() { setCode(newRoomCode()); setCopied(false); }
-  const link = code ? `${typeof window !== 'undefined' ? window.location.origin : ''}/live/${code}?name=${encodeURIComponent(name || 'Student')}` : '';
+  const coachParam = coach ? '&coach=1' : '';
+  const link = code ? `${typeof window !== 'undefined' ? window.location.origin : ''}/live/${code}?name=${encodeURIComponent(name || 'Student')}${coachParam}` : '';
   return (
     <div className="card">
       <h2>📞 Real Call Room — call a friend</h2>
-      <p className="muted">A real audio/video call between real people (2–4 friends), with Reham as facilitator. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. {TURN_CONFIGURED ? 'A TURN relay is configured, so strict networks can connect too.' : 'Some networks need a TURN server, which is not set up yet — if a friend cannot connect, try another network.'} iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
+      <p className="muted">A real audio/video call between real people (2–4 friends) — just you and your friends, Zoom-style. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. Want Reham (the AI coach) in the room too? Tick the box below before creating the code. A free TURN relay is built in, so strict networks (most mobile data) can connect too. iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
       <label>Your name (shown to friends)</label>
       <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} /> Include AI coach (Reham) — speaking prompts and chat replies in the room</label>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={under13} onChange={(e) => setUnder13(e.target.checked)} /> I am under 13 — my parent or teacher approved this call</label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
         <button className="btn" onClick={make} disabled={under13 === false && false}>Create a room code</button>
@@ -115,7 +118,7 @@ export function CreateRoomCard({ userName }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             <button className="btn btn-sm" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => setCopied(true)); }}>Copy invite link</button>
             <a className="btn soft btn-sm" style={{ textDecoration: 'none' }} href={`https://wa.me/?text=${encodeURIComponent(`Join my MUFA English call! Room code ${code}: ${link}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
-            <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/live/${code}?host=1&name=${encodeURIComponent(name || 'Student')}&video=${video ? '1' : '0'}`}>Start as host →</a>
+            <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/live/${code}?host=1&name=${encodeURIComponent(name || 'Student')}&video=${video ? '1' : '0'}${coachParam}`}>Start as host →</a>
           </div>
           {copied && <p className="success">Invite link copied!</p>}
         </div>
@@ -124,13 +127,13 @@ export function CreateRoomCard({ userName }) {
   );
 }
 
-export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
+export default function RealCallRoom({ code, name, isHost, video, coach = false, onLeave }) {
   const first = firstName({ name });
   const [attempt, setAttempt] = useState(0);
   const room = useCallRoom(code, name, { video, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaDenied, turnConfigured } = room;
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaDenied, peerLinked, turnConfigured } = room;
   // Honest connecting state: if the peer has not connected after 10s,
-  // say why (TURN) and offer a Retry instead of spinning forever.
+  // say why and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
   useEffect(() => {
     setSlowConnect(false);
@@ -138,6 +141,17 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     const t = setTimeout(() => setSlowConnect(true), 10000);
     return () => clearTimeout(t);
   }, [connected, error, attempt]);
+  // Honest link state for guests: the call server answered, but no data
+  // channel to the host opened. Before, this hung on "Waiting for
+  // friends…" forever with no explanation. After 12s, say what is wrong
+  // and offer a Retry.
+  const [linkStuck, setLinkStuck] = useState(false);
+  useEffect(() => {
+    setLinkStuck(false);
+    if (isHost || !connected || peerLinked || error) return undefined;
+    const t = setTimeout(() => setLinkStuck(true), 12000);
+    return () => clearTimeout(t);
+  }, [isHost, connected, peerLinked, error, attempt]);
   const { screenRemotes, myScreen, isSharingScreen, startScreenShare, stopScreenShare, screenShareSupported, isIOS,
     stage, broadcastStage, material, materialBytes, shareMaterial, setMaterialPage, stopMaterial,
     boardStrokes, boardLocked, pushStroke, clearBoard, setBoardLock, openWhiteboard,
@@ -159,9 +173,10 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
   const rec = useCallRecorder({ local, remotes, screenRemotes, myScreen, stage, stageCanvasRef, roomCode: code, onStateChange: (on) => broadcastRecording(on) });
 
   useEffect(() => {
+    if (!coach) return undefined;
     const t = setInterval(() => setPromptIdx((i) => (i + 1) % PROMPTS.length), 90000);
     return () => clearInterval(t);
-  }, []);
+  }, [coach]);
   // Unread chat badge while the panel is closed.
   useEffect(() => {
     if (chatOpen) { seenRef.current = chat.length; setUnread(0); }
@@ -172,7 +187,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
   // the device speech voice, and the tile is honestly labelled AI coach.
   const spokeOnce = useRef(false);
   useEffect(() => {
-    if (!connected) return undefined;
+    if (!connected || !coach) return undefined;
     const parts = PROMPTS[promptIdx].split(/(?<=[.!?])\s+/).filter(Boolean);
     let cancelled = false;
     const t = setTimeout(() => {
@@ -184,7 +199,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     }, spokeOnce.current ? 400 : 2500); // first prompt: let the call settle
     spokeOnce.current = true;
     return () => { cancelled = true; clearTimeout(t); };
-  }, [promptIdx, connected]);
+  }, [promptIdx, connected, coach]);
   // Recording elapsed time, shown to everyone while recording.
   useEffect(() => {
     if (!recording.on) { setRecSecs(0); return undefined; }
@@ -199,8 +214,10 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
     if (flagged) setFilterNote('Some words were replaced with *** to keep the chat kind and safe. Personal details (phone, email, links) are never shared here.');
     setTurns((n) => n + 1); setWords((n) => n + clean.split(/\s+/).length);
     send(clean);
-    const reply = miaReplyFor(clean, prevReply.current, first); prevReply.current = reply;
-    setTimeout(() => setChat((c) => [...c, { from: 'Reham', text: reply, at: Date.now() }]), 600);
+    if (coach) {
+      const reply = miaReplyFor(clean, prevReply.current, first); prevReply.current = reply;
+      setTimeout(() => setChat((c) => [...c, { from: 'Reham', text: reply, at: Date.now() }]), 600);
+    }
     setText('');
   }
   async function onShareScreen() {
@@ -248,7 +265,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         <h2>Your call report (private — only you see this)</h2>
         <p className="muted">Room {code} • You took {report.turns} chat turn{report.turns === 1 ? '' : 's'} and wrote {report.words} words.</p>
         <div className="meter-row"><span className="lbl">Participation</span><div className="meter"><i style={{ width: `${report.participation}%` }} /></div><b>{report.participation}</b></div>
-        <p className="muted">Tip: try the next prompt out loud next time — “{report.prompt}”</p>
+        {coach && <p className="muted">Tip: try the next prompt out loud next time — “{report.prompt}”</p>}
         <p className="small">Pronunciation was not scored in this call — it is only scored from real speech recognition, and is always labelled an estimate, never a fake score.</p>
         <button className="btn" onClick={onLeave}>Back to Live</button>
       </div>
@@ -260,9 +277,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
       <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : 'Connecting…'}</p>
       {!connected && !error && slowConnect && (
         <div className="notice" role="status">
-          <b>Still connecting…</b> {turnConfigured
-            ? 'The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.'
-            : 'Some networks need a TURN relay server, which is not set up yet. If this keeps spinning, try another network (for example mobile data).'}
+          <b>Still connecting…</b> The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.
           <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
         </div>
       )}
@@ -270,6 +285,12 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         <div className="error" role="alert">
           {error}
           <div style={{ marginTop: 8 }}><button className="btn ghost btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry</button></div>
+        </div>
+      )}
+      {linkStuck && !error && (
+        <div className="notice" role="status">
+          <b>Cannot reach your friend yet.</b> You are connected to the call server, but the direct link to the room is being blocked by the network. Tap Retry — if it keeps failing, both of you should try another network (mobile data often works).
+          <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
         </div>
       )}
       {mediaDenied && !error && (
@@ -315,7 +336,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
             <VideoTile stream={local} label="You" mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
             {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} />)}
-            <RehamCoachTile small />
+            {coach && <RehamCoachTile small />}
           </div>
         </div>
       ) : (
@@ -327,7 +348,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
               {isHost && <button className="btn danger btn-sm" style={{ marginTop: 6 }} onClick={() => remove(r.id)} aria-label={`Remove ${r.name} from the call`}>Remove</button>}
             </div>
           ))}
-          <RehamCoachTile />
+          {coach && <RehamCoachTile />}
           {remotes.length === 0 && <p className="muted">Waiting for friends to join with code <b>{code}</b>…</p>}
         </div>
       )}
@@ -337,7 +358,7 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
         </div>
       )}
 
-      <div className="notice" style={{ marginTop: 10 }}><b>Reham (AI coach):</b> {PROMPTS[promptIdx]} <span className="small">— new prompt every 90 seconds, read aloud with short pauses.</span></div>
+      {coach && <div className="notice" style={{ marginTop: 10 }}><b>Reham (AI coach):</b> {PROMPTS[promptIdx]} <span className="small">— new prompt every 90 seconds, read aloud with short pauses.</span></div>}
 
       <div className="call-controls">
         <button className="btn ghost" onClick={toggleMute} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}>{muted ? '🔇 Unmute' : '🎤 Mute'}</button>
@@ -374,11 +395,11 @@ export default function RealCallRoom({ code, name, isHost, video, onLeave }) {
           {chat.map((m, i) => <div key={i} className="chat-msg"><b>{m.from}:</b> {m.text}</div>)}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input className="input" style={{ margin: 0 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendChat(); }} placeholder="Type in English… Reham will reply." maxLength={300} aria-label="Chat message" />
+          <input className="input" style={{ margin: 0 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendChat(); }} placeholder={coach ? 'Type in English… Reham will reply.' : 'Type a message…'} maxLength={300} aria-label="Chat message" />
           <button className="btn" onClick={sendChat}>Send</button>
         </div>
       </div>
-      <p className="small">Best for 2–4 people. {turnConfigured ? 'A TURN relay is configured for strict networks.' : 'Some networks need a TURN relay (not set up yet).'} iOS Safari needs a tap before audio plays.</p>
+      <p className="small">Best for 2–4 people. A free TURN relay is built in so strict networks (most mobile data) can connect. iOS Safari needs a tap before audio plays.</p>
     </div>
   );
 }

@@ -12,7 +12,7 @@ const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 // Pre-join lobby: live camera preview + mic level meter. The preview
 // stream is stopped on unmount (when the person joins), so the room
 // hook can open the devices fresh.
-function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin }) {
+function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin, coach }) {
   const [preview, setPreview] = useState(null);
   const [denied, setDenied] = useState(false);
   const [level, setLevel] = useState(0);
@@ -57,7 +57,7 @@ function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin }) {
   return (
     <div className="card">
       <h2>📞 Join the call — room {code}</h2>
-      <p className="muted">A real audio/video call with friends (2–4 people), with Reham as an AI coach. Check your camera and microphone below before you join — like any real meeting app. In the room you can share your screen, share a PDF or PowerPoint, and draw on a shared whiteboard. The host can record — and if they do, everyone sees a red Recording notice.</p>
+      <p className="muted">A real audio/video call with friends (2–4 people){coach ? ', with Reham as an AI coach' : ''}. Check your camera and microphone below before you join — like any real meeting app. In the room you can share your screen, share a PDF or PowerPoint, and draw on a shared whiteboard. The host can record — and if they do, everyone sees a red Recording notice.</p>
 
       <div className="lobby-check">
         <div className="lobby-preview">
@@ -88,12 +88,12 @@ function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin }) {
         <button className={`btn ${guestVideo ? 'ghost' : ''} btn-sm`} onClick={() => setGuestVideo(false)}>Audio only</button>
         <button className="btn" disabled={!name.trim()} onClick={onJoin}>Join the call →</button>
       </div>
-      <p className="small">Under 13? Only join rooms created by a parent or teacher-approved account. Reham in the room is an AI coach — her tile says so.</p>
+      <p className="small">Under 13? Only join rooms created by a parent or teacher-approved account.{coach ? ' Reham in the room is an AI coach — her tile says so.' : ''}</p>
     </div>
   );
 }
 
-export default function RoomClient({ code, initialName, isHost, video }) {
+export default function RoomClient({ code, initialName, isHost, video, coach = false }) {
   const [name, setName] = useState(initialName || '');
   const [joined, setJoined] = useState(false);
   const [guestVideo, setGuestVideo] = useState(video);
@@ -117,6 +117,7 @@ export default function RoomClient({ code, initialName, isHost, video }) {
         guestVideo={guestVideo}
         setGuestVideo={setGuestVideo}
         onJoin={() => setJoined(true)}
+        coach={coach}
       />
     );
   }
@@ -127,6 +128,7 @@ export default function RoomClient({ code, initialName, isHost, video }) {
       name={name.trim() || 'Student'}
       isHost={isHost}
       video={guestVideo}
+      coach={coach}
       onLeave={() => { window.location.href = '/'; }}
     />
   );

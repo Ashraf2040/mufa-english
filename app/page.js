@@ -655,6 +655,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const [realActive, setRealActive] = useState(null);
   const [realJoinCode, setRealJoinCode] = useState('');
   const [realJoinName, setRealJoinName] = useState(user.name || '');
+  const [realJoinCoach, setRealJoinCoach] = useState(false);
   const line = talk ? talk.lines[lineIdx] : null;
   const youLines = talk ? talk.lines.filter((l) => l.who === 'You').length : 0;
 
@@ -763,7 +764,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   return (
     <div>
       {realActive ? (
-        <RealCallRoom code={realActive.code} name={realActive.name} isHost={realActive.isHost} video={realActive.video} onLeave={() => setRealActive(null)} />
+        <RealCallRoom code={realActive.code} name={realActive.name} isHost={realActive.isHost} video={realActive.video} coach={realActive.coach} onLeave={() => setRealActive(null)} />
       ) : (
         <>
           <CreateRoomCard userName={user.name} />
@@ -774,7 +775,8 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             <input className="input" value={realJoinCode} onChange={(e) => setRealJoinCode(e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ''))} placeholder="e.g. K7M2QX" maxLength={6} />
             <label>Your name</label>
             <input className="input" value={realJoinName} onChange={(e) => setRealJoinName(e.target.value)} placeholder="Your name" />
-            <button className="btn block" disabled={realJoinCode.length !== 6} onClick={() => setRealActive({ code: realJoinCode, name: realJoinName || 'Student', isHost: false, video: true })}>Join the call →</button>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={realJoinCoach} onChange={(e) => setRealJoinCoach(e.target.checked)} /> Room includes AI coach (Reham) — tick only if the host switched her on</label>
+            <button className="btn block" disabled={realJoinCode.length !== 6} onClick={() => setRealActive({ code: realJoinCode, name: realJoinName || 'Student', isHost: false, video: true, coach: realJoinCoach })}>Join the call →</button>
           </div>
         </>
       )}
