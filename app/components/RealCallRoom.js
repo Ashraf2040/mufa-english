@@ -47,7 +47,7 @@ function initialsOf(label) {
   return s.toUpperCase();
 }
 
-export function VideoTile({ stream, label, mine, active, small, note, camOff, hand, tileMuted }) {
+export function VideoTile({ stream, label, mine, active, small, note, camOff, hand, tileMuted, initials }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current && stream) ref.current.srcObject = stream; }, [stream]);
   const showVideo = stream && !camOff;
@@ -57,7 +57,7 @@ export function VideoTile({ stream, label, mine, active, small, note, camOff, ha
         <video ref={ref} autoPlay playsInline muted={mine} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       ) : (
         <div className="video-placeholder" aria-label={`${label} — camera off`}>
-          <div className="initials">{initialsOf(label)}</div>
+          <div className="initials">{initials || initialsOf(label)}</div>
           {note && <div className="vp-note">{note}</div>}
         </div>
       )}
@@ -334,14 +334,14 @@ export default function RealCallRoom({ code, name, isHost, video, coach = false,
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
-            <VideoTile stream={local} label="You" mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
+            <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
             {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} />)}
             {coach && <RehamCoachTile small />}
           </div>
         </div>
       ) : (
         <div className="video-grid">
-          <VideoTile stream={local} label="You" mine active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? (cameraOff ? 'Camera off' : '') : (mediaDenied ? 'Camera off — you are in chat-only mode' : 'Starting your camera…')} />
+          <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? (cameraOff ? 'Camera off' : '') : (mediaDenied ? 'Camera off — you are in chat-only mode' : 'Starting your camera…')} />
           {remotes.map((r) => (
             <div key={r.id}>
               <VideoTile stream={r.stream} label={r.name} active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} note={r.camOff ? 'Camera off' : ''} />
