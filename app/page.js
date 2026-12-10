@@ -18,6 +18,7 @@ import { api } from './lib/api';
 import { humanError } from './lib/human-error';
 import { speak, stopSpeak, getRecognizer, sayReham, isMuted, setMuted, unlockSpeech } from './lib/speech';
 import InterviewTab from './components/InterviewTab';
+import DialoguePlayer from './components/DialoguePlayer';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
 import PlacementTest from './components/PlacementTest';
@@ -165,6 +166,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   const [finished, setFinished] = useState(false);
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState('');
+  const [dialogue, setDialogue] = useState(false);
   const q = lesson.questions[qi];
   function pick(i) {
     if (picked !== null) return;
@@ -204,6 +206,9 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
         </div>
         {!finished ? (
           <>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0 2px' }}>
+              <button className="btn btn-sm" onClick={() => setDialogue(true)}>🎭 Play the whole scene</button>
+            </div>
             <div className="script">
               {lesson.script.map((s, i) => (
                 <div key={i} className={`bubble ${s.who === 'You' ? 'me' : 'them'}`}>
@@ -247,6 +252,9 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
             <button className="btn ghost block" style={{ marginTop: 8 }} onClick={onClose}>Back to lessons</button>
           </div>
         )}
+        {dialogue && (
+          <DialoguePlayer title={lesson.title} task="Listen to the whole scene as a two-voice dialogue." lines={lesson.script} first={first} onClose={() => setDialogue(false)} />
+        )}
         <button className="btn ghost btn-sm no-print" style={{ marginTop: 12 }} onClick={onClose}>Close</button>
       </div>
     </div>
@@ -258,6 +266,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
   useEffect(() => { if (progress?.placement?.level) setLevel(progress.placement.level); }, [progress?.placement?.at]);
   const [skill, setSkill] = useState('Listening');
   const [lesson, setLesson] = useState(null);
+  const [dialogue, setDialogue] = useState(null);
   const [letter, setLetter] = useState(PHONICS[0]);
   const [heard, setHeard] = useState('');
   const [listening, setListening] = useState(false);
@@ -330,18 +339,18 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
         ) : skill === 'Real Life' ? (
           <div style={{ marginTop: 12 }}>
             <h3>Real Life — 4 situations + {CONVERSATIONS[level].length} conversations at {level}</h3>
-            <p className="small">Conversation scenarios from the new lesson batches — tap Play to hear them, then act them out yourself.</p>
+            <p className="small">Conversation scenarios from the new lesson batches — tap ▶ Play dialogue to hear a real two-voice conversation, then act it out yourself.</p>
             {CONVERSATIONS[level].map((c) => (
               <div key={c.id} className="lesson-row">
                 <div><b>{c.title}</b><div className="small">{c.lines.length} lines • Task: {c.task}</div></div>
-                <button className="btn btn-sm" onClick={() => speak(c.lines.map((l) => l.text).join(' '))}>🔊 Play</button>
+                <button className="btn btn-sm" onClick={() => setDialogue({ title: c.title, task: c.task, lines: c.lines })}>▶ Play dialogue</button>
               </div>
             ))}
             <h3 style={{ marginTop: 14 }}>Situations</h3>
             {SITUATIONS[level].map((s, i) => (
               <div key={i} className="lesson-row">
                 <div><b>{s.title}</b><div className="small">Task: {s.task}</div></div>
-                <button className="btn btn-sm" onClick={() => speak(s.lines.map((l) => l.text).join(' '))}>🔊 Play</button>
+                <button className="btn btn-sm" onClick={() => setDialogue({ title: s.title, task: s.task, lines: s.lines })}>▶ Play dialogue</button>
               </div>
             ))}
             <p className="small">Open a Real Life lesson below to role-play both situations with Reham.</p>
@@ -373,6 +382,9 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
             improvements: score >= 70 ? ['Try the next lesson to keep your streak going.'] : ['Listen to the scene again, then retake the questions.'],
             tips: [lesson.tip, 'Practise a little every day — 10 minutes beats one long session.'],
           })} />
+      )}
+      {dialogue && (
+        <DialoguePlayer title={dialogue.title} task={dialogue.task} lines={dialogue.lines} first={firstName(user)} onClose={() => setDialogue(null)} />
       )}
     </div>
   );
@@ -1424,8 +1436,8 @@ export default function Home() {
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
         {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} onReport={setReport} />}
         {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
-        {tab === 'grammar' && <GrammarTab progress={progress} refresh={refresh} />}
-        {tab === 'phonics' && <PhonicsTab progress={progress} refresh={refresh} />}
+        {tab === 'grammar' && <GrammarTab user={user} progress={progress} refresh={refresh} />}
+        {tab === 'phonics' && <PhonicsTab user={user} progress={progress} refresh={refresh} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
       </div>
       <nav className="bottomnav">

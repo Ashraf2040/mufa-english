@@ -1,17 +1,26 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
 import VideoPlayer from './VideoPlayer';
+import VideoAdminControls from './VideoAdminControls';
 import WordPatterns from './WordPatterns';
 import { phonicsQuiz } from '../data/quickChecks';
 
 const KIND = { own: 'Video for this sound', pair: 'Video that compares this sound with another', set: 'Video that covers this sound in a group' };
 
-export default function PhonicsTab({ progress, refresh }) {
+export default function PhonicsTab({ user, progress, refresh }) {
+  const isAdmin = user?.role === 'admin';
+  // Admin video overrides (public read): { "sound:<sym>": { removed } | { youtubeId } }
+  const [overrides, setOverrides] = useState({});
+  useEffect(() => {
+    let on = true;
+    fetch('/api/video-overrides').then((r) => r.json()).then((d) => { if (on) setOverrides(d.overrides || {}); }).catch(() => {});
+    return () => { on = false; };
+  }, []);
   const spAvg = (pre, words) => { const v = words.map((w) => progress?.speak?.[pre + w]).filter((x) => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; };
   const checks = (progress && progress.checks) || {};
   const [sel, setSel] = useState(null);
@@ -26,6 +35,11 @@ export default function PhonicsTab({ progress, refresh }) {
   if (cur) {
     const i = SOUNDS.indexOf(cur);
     const v = cur.video || COURSE_VIDEO;
+    // Admin override for this sound: a replacement video, or removed (hidden).
+    const videoKey = 'sound:' + cur.sym;
+    const ov = overrides[videoKey];
+    const removed = !!ov?.removed;
+    const effId = ov?.youtubeId || v.id;
     return (
       <div>
         {zoom && (
@@ -56,8 +70,9 @@ export default function PhonicsTab({ progress, refresh }) {
             <button className="btn btn-sm" onClick={() => hear(cur.words)}>🔊 Hear the words</button>
           </div>
           <div className="notice" style={{ marginTop: 12 }}><b>Common mistake:</b> {cur.mistake}</div>
-          <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>
-          <VideoPlayer id={v.id} label={v.label} by={cur.video ? KIND[v.kind] : 'Full course'} />
+          {!removed && <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>}
+          {!removed && <VideoPlayer id={effId} label={ov?.youtubeId ? 'Admin video' : v.label} by={ov?.youtubeId ? 'Replaced by the app admin' : (cur.video ? KIND[v.kind] : 'Full course')} />}
+          {isAdmin && <VideoAdminControls videoKey={videoKey} override={ov} hasVideo={!removed} onSaved={setOverrides} />}
           <SpeakPractice key={'sp' + cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />
           <QuickCheck key={cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
         </div>
