@@ -89,10 +89,67 @@ function playRecording(file, text, onEnd) {
 }
 let cachedVoices = [];
 let voicesTried = false;
+// ---------- Dialogue Player: two-voice line-by-line playback ----------
+// Speakers in a dialogue get different voices so a conversation sounds
+// like two people talking, not one voice reading everything. Browser
+// speechSynthesis only — zero cost, nothing uploaded.
+const PREFER_MALE = /daniel|david|james|alex|fred|google (us|uk) english male|\bmale\b/i;
+const isEnVoice = (v) => /^en[-_]/i.test(v.lang || '');
+// English voices on this device. Waits briefly for voiceschanged
+// (voices load async, especially on first visit).
+export function listEnglishVoices() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve([]);
+  const have = window.speechSynthesis.getVoices().filter(isEnVoice);
+  if (have.length) { cachedVoices = window.speechSynthesis.getVoices(); return Promise.resolve(have); }
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (done) return; done = true; cachedVoices = window.speechSynthesis.getVoices(); resolve(cachedVoices.filter(isEnVoice)); };
+    const h = () => { window.speechSynthesis.removeEventListener('voiceschanged', h); finish(); };
+    window.speechSynthesis.addEventListener('voiceschanged', h);
+    setTimeout(() => { window.speechSynthesis.removeEventListener('voiceschanged', h); finish(); }, 1500);
+  });
+}
+// Reham's voice, picked from an already-loaded list (same preference as speak()).
+export function pickRehamVoice(vs) {
+  const en = (vs || []).filter(isEnVoice);
+  return en.find((v) => PREFER_FEMALE.test(v.name || '') && /en[-_](US|GB)/i.test(v.lang)) || en.find((v) => /en[-_]US/i.test(v.lang)) || en.find((v) => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+}
+// A second, different English voice for the other speaker — a male voice
+// when the device has one, otherwise any other English voice. Null when
+// the device has only one English voice (caller falls back to pitch).
+export function pickSecondVoice(vs, first) {
+  const en = (vs || []).filter(isEnVoice).filter((v) => v !== first && v.name !== (first && first.name));
+  return en.find((v) => PREFER_MALE.test(v.name || '') && /en[-_]US/i.test(v.lang))
+    || en.find((v) => PREFER_MALE.test(v.name || '') && /en[-_]GB/i.test(v.lang))
+    || en.find((v) => PREFER_MALE.test(v.name || ''))
+    || en[0] || null;
+}
+// Speak one line with an explicit voice. Resolves on end, error, or a
+// safety timeout (some browsers never fire onend after a cancel). It
+// never cancels anything itself — the caller sequences and stops playback.
+export function speakLine(text, { voice, rate, pitch } = {}) {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) { resolve(false); return; }
+    let done = false;
+    const finish = (ok) => { if (done) return; done = true; resolve(ok); };
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang || 'en-US'; } else u.lang = 'en-US';
+      u.rate = rate || VOICE.rate;
+      u.pitch = pitch == null ? VOICE.pitch : pitch;
+      u.onend = () => finish(true);
+      u.onerror = () => finish(false);
+      window.speechSynthesis.speak(u);
+      // Safety net: ~580ms/word at Reham's rate, min 4s, max 60s.
+      const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+      const ms = Math.min(60000, Math.max(4000, (words * 450) / (rate || 1)));
+      setTimeout(() => finish(false), ms);
+    } catch (e) { finish(false); }
+  });
+}
 function pickEnglishVoice() {
   const vs = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
-  const en = vs.filter((v) => /^en[-_]/i.test(v.lang || ''));
-  return en.find((v) => PREFER_FEMALE.test(v.name || '') && /en[-_](US|GB)/i.test(v.lang)) || en.find((v) => /en[-_]US/i.test(v.lang)) || en.find((v) => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+  return pickRehamVoice(vs);
 }
 function ttsError(msg) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mufa-tts-error', { detail: msg }));

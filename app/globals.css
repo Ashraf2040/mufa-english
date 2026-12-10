@@ -116,6 +116,14 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .bubble.me { align-self: flex-end; background: var(--teal); color: #fff; border-bottom-right-radius: 4px; }
 .bubble.them { align-self: flex-start; background: #f1f5f9; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
 .bubble .who { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; opacity: .75; margin-bottom: 2px; }
+
+/* ---------- Dialogue Player ---------- */
+.dlg-line { display: block; width: 100%; text-align: left; background: #f8fafc; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 13px; font-size: 15px; line-height: 1.55; color: inherit; cursor: pointer; font-family: inherit; }
+.dlg-line .who { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; opacity: .75; margin-bottom: 2px; }
+.dlg-line.current { border-color: var(--teal); }
+.dlg-line.speaking { border-color: var(--teal); background: var(--tint); box-shadow: 0 0 0 2px rgba(20,184,166,.25); }
+.dlg-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.dlg-controls .btn { min-height: 44px; }
 .quiz-opt { display: block; width: 100%; text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 11px 13px; margin: 7px 0; font-size: 15px; color: var(--ink); }
 .quiz-opt.right { border-color: #16a34a; background: #f0fdf4; }
 .quiz-opt.wrong { border-color: #e11d48; background: #fff1f2; }
@@ -263,6 +271,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
   :root:not([data-theme="light"]) .input, :root:not([data-theme="light"]) .select, :root:not([data-theme="light"]) .textarea { background: #0b1f1e; color: #e6fffa; }
   :root:not([data-theme="light"]) .skill-btn, :root:not([data-theme="light"]) .quiz-opt, :root:not([data-theme="light"]) .lesson-row, :root:not([data-theme="light"]) .stat, :root:not([data-theme="light"]) .phonics-btn { background: #123332; color: #e6fffa; }
   :root:not([data-theme="light"]) .bubble.them { background: #1f4d4a; color: #e6fffa; }
+  :root:not([data-theme="light"]) .dlg-line { background: #1f4d4a; }
   :root:not([data-theme="light"]) .chat-box { background: #0b1f1e; }
   :root:not([data-theme="light"]) .modal { background: #123332; }
   :root:not([data-theme="light"]) .level-card { background: #123332; }
@@ -276,6 +285,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 [data-theme="dark"] .input, [data-theme="dark"] .select, [data-theme="dark"] .textarea { background: #0b1f1e; color: #e6fffa; }
 [data-theme="dark"] .skill-btn, [data-theme="dark"] .quiz-opt, [data-theme="dark"] .lesson-row, [data-theme="dark"] .stat, [data-theme="dark"] .phonics-btn { background: #123332; color: #e6fffa; }
 [data-theme="dark"] .bubble.them { background: #1f4d4a; color: #e6fffa; }
+[data-theme="dark"] .dlg-line { background: #1f4d4a; }
 [data-theme="dark"] .chat-box { background: #0b1f1e; }
 [data-theme="dark"] .modal { background: #123332; }
 [data-theme="dark"] .level-card { background: #123332; }
