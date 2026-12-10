@@ -1,0 +1,17 @@
+%%bash
+cat > /tmp/gen2.py <<'PYX'
+import asyncio, edge_tts, os, json
+T = json.loads(open('/tmp/texts2.json').read())
+async def go():
+    for k,v in T.items():
+        p = "/content/audio/%s.mp3" % k
+        if not os.path.exists(p) or os.path.getsize(p) < 1000:
+            await edge_tts.Communicate(v, "en-US-AriaNeural").save(p)
+            print("made", k, os.path.getsize(p))
+asyncio.run(go())
+PYX
+cat > /tmp/texts2.json <<'JSONX'
+{"q-teaching-09": "Describe a lesson you are proud of.", "q-teaching-10": "What questions do you have for us?", "q-teaching-11": "Is there anything else you would like us to know?", "q-scholarship-01": "Tell us about yourself and your studies so far.", "q-scholarship-02": "Why do you deserve this scholarship?", "q-scholarship-03": "What achievement are you most proud of?", "q-scholarship-04": "What will you study, and why this field?", "q-scholarship-05": "How will this scholarship change your future?", "q-scholarship-06": "Where do you see yourself in ten years?", "q-scholarship-07": "Tell us about a challenge you overcame.", "q-scholarship-08": "How do you contribute to your community?", "q-scholarship-09": "What would you do if you struggled in a course abroad?", "q-scholarship-10": "What questions do you have for the committee?", "q-scholarship-11": "Is there anything else you would like us to know?", "q-university-01": "Tell me about yourself.", "q-university-02": "Why do you want to study at our university?", "q-university-03": "What subjects did you enjoy most at school, and why?", "q-university-04": "Why this major?", "q-university-05": "What will you bring to our campus community?", "q-university-06": "Describe a project or activity that matters to you.", "q-university-07": "How do you handle pressure and deadlines?", "q-university-08": "University study is independent \u2014 how do you plan to manage it?", "q-university-09": "What is one weakness you are working on?", "q-university-10": "What questions do you have for us?", "q-university-11": "Is there anything else you would like us to know?", "q-ielts-01": "Let's talk about where you live. Do you live in a house or an apartment? What do you like about it?", "q-ielts-02": "Do you enjoy reading? Why or why not?", "q-ielts-03": "What do you usually do when you have free time?", "q-ielts-04": "Describe a person who has inspired you. You should say: who this person is, how you know them, what they have done, and explain why they inspired you. You have one to two minutes.", "q-ielts-05": "Do you still keep in touch with this person?", "q-ielts-06": "Do you think role models are important for young people? Why?", "q-ielts-07": "How has the way people learn changed in your country in recent years?", "q-ielts-08": "Some people say experience teaches more than teachers do. Do you agree?", "q-ielts-09": "Do people in your country prefer to study abroad or at home? Why do you think that is?", "q-ielts-10": "Do you think tests and exams are a fair way to measure ability?", "q-ielts-11": "That is the end of the speaking test. Do you have any questions about what happens next?", "followup-1": "Could you tell me a little more about that?", "followup-2": "Can you give me a specific example?", "followup-3": "Why is that important to you?", "followup-4": "Interesting \u2014 and what did you learn from it?", "followup-5": "How would that work in practice?", "repeat-prompt": "Take your time. Could you say that again, a little more slowly?"}
+JSONX
+python3 /tmp/gen2.py
+ls /content/audio | wc -l
