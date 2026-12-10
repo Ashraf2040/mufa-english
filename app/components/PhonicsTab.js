@@ -5,6 +5,7 @@ import { mouthSvg } from '../lib/mouthSvg';
 import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
+import VideoPlayer from './VideoPlayer';
 import WordPatterns from './WordPatterns';
 import { phonicsQuiz } from '../data/quickChecks';
 
@@ -56,8 +57,7 @@ export default function PhonicsTab({ progress, refresh }) {
           </div>
           <div className="notice" style={{ marginTop: 12 }}><b>Common mistake:</b> {cur.mistake}</div>
           <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>
-          <a className="btn coral block" style={{ textDecoration: 'none', textAlign: 'center' }} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer">▶ {v.label}</a>
-          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{cur.video ? KIND[v.kind] : 'Full course'}. Opens YouTube (free).</div>
+          <VideoPlayer id={v.id} label={v.label} by={cur.video ? KIND[v.kind] : 'Full course'} />
           <SpeakPractice key={'sp' + cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />
           <QuickCheck key={cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
         </div>

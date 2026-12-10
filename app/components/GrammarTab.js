@@ -4,6 +4,7 @@ import { GLEVELS, rulesFor, topicsFor } from '../data/grammar/index';
 import { getQuiz } from '../data/quickChecks';
 import { speak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
+import VideoPlayer from './VideoPlayer';
 
 const box = (bg, title, body) => (<div style={{ marginTop: 6, background: bg, borderRadius: 10, padding: '8px 10px' }}><b>{title}</b><br />{body}</div>);
 
@@ -46,7 +47,7 @@ export default function GrammarTab({ progress, refresh }) {
                     <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                       <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(`${r.example} ... ${r.real.replace(/^[^:]*: /, '')}`.replace(/"/g, '')); }}>🔊 Hear examples</button>
                     </div>
-                    {r.video ? (<><a className="btn coral block" style={{ textDecoration: 'none', textAlign: 'center', marginTop: 8 }} href={`https://www.youtube.com/watch?v=${r.video.id}`} target="_blank" rel="noreferrer">▶ Watch: {r.video.label.length > 52 ? r.video.label.slice(0, 50) + '…' : r.video.label}</a><div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{r.video.by} · {r.video.kind === 'own' ? 'about this rule' : 'covers this rule with other points'} · opens YouTube (free)</div></>) : <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>No verified video for this rule yet.</div>}
+                    {r.video ? <VideoPlayer id={r.video.id} label={r.video.label} by={`${r.video.by} · ${r.video.kind === 'own' ? 'about this rule' : 'covers this rule with other points'}`} /> : <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>No verified video for this rule yet.</div>}
                     <QuickCheck key={r.id} kind="grammar" id={r.id} title={r.title} quiz={getQuiz('grammar', r.id)} best={b} onSaved={() => refresh && refresh()} />
                   </div>
                 )}
