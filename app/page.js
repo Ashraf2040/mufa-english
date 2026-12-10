@@ -1436,8 +1436,8 @@ export default function Home() {
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
         {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} onReport={setReport} />}
         {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
-        {tab === 'grammar' && <GrammarTab progress={progress} refresh={refresh} />}
-        {tab === 'phonics' && <PhonicsTab progress={progress} refresh={refresh} />}
+        {tab === 'grammar' && <GrammarTab user={user} progress={progress} refresh={refresh} />}
+        {tab === 'phonics' && <PhonicsTab user={user} progress={progress} refresh={refresh} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
       </div>
       <nav className="bottomnav">

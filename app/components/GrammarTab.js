@@ -4,10 +4,20 @@ import { GLEVELS, rulesFor, topicsFor } from '../data/grammar/index';
 import { getQuiz } from '../data/quickChecks';
 import { speak, unlockSpeech } from '../lib/speech';
 import QuickCheck from './QuickCheck';
+import VideoPlayer from './VideoPlayer';
+import VideoAdminControls from './VideoAdminControls';
 
 const box = (bg, title, body) => (<div style={{ marginTop: 6, background: bg, borderRadius: 10, padding: '8px 10px' }}><b>{title}</b><br />{body}</div>);
 
-export default function GrammarTab({ progress, refresh }) {
+export default function GrammarTab({ user, progress, refresh }) {
+  const isAdmin = user?.role === 'admin';
+  // Admin video overrides (public read): { "grammar:<ruleId>": { removed } | { youtubeId } }
+  const [overrides, setOverrides] = useState({});
+  useEffect(() => {
+    let on = true;
+    fetch('/api/video-overrides').then((r) => r.json()).then((d) => { if (on) setOverrides(d.overrides || {}); }).catch(() => {});
+    return () => { on = false; };
+  }, []);
   const checks = (progress && progress.checks) || {};
   const [lv, setLv] = useState(progress?.placement?.level || 'A1');
   useEffect(() => { if (progress?.placement?.level) setLv(progress.placement.level); }, [progress?.placement?.at]);
@@ -32,6 +42,11 @@ export default function GrammarTab({ progress, refresh }) {
           <div style={{ fontWeight: 800, margin: '14px 4px 2px', color: 'var(--ink)' }}>{t.topic}</div>
           {t.rules.map((r) => {
             const isOpen = open === r.id; const b = checks['grammar:' + r.id];
+            // Admin override for this rule: a replacement video, or removed (hidden).
+            const vKey = 'grammar:' + r.id;
+            const ov = overrides[vKey];
+            const removed = !!ov?.removed;
+            const effId = removed ? null : (ov?.youtubeId || r.video?.id);
             return (
               <div key={r.id} className="card" style={{ margin: '8px 0', padding: '12px 14px' }}>
                 <button onClick={() => setOpen(isOpen ? null : r.id)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', textAlign: 'left', background: 'none', border: 0, fontWeight: 800, color: 'var(--ink)', fontSize: 15, minHeight: 36 }}>
@@ -46,7 +61,8 @@ export default function GrammarTab({ progress, refresh }) {
                     <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                       <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(`${r.example} ... ${r.real.replace(/^[^:]*: /, '')}`.replace(/"/g, '')); }}>🔊 Hear examples</button>
                     </div>
-                    {r.video ? (<><a className="btn coral block" style={{ textDecoration: 'none', textAlign: 'center', marginTop: 8 }} href={`https://www.youtube.com/watch?v=${r.video.id}`} target="_blank" rel="noreferrer">▶ Watch: {r.video.label.length > 52 ? r.video.label.slice(0, 50) + '…' : r.video.label}</a><div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{r.video.by} · {r.video.kind === 'own' ? 'about this rule' : 'covers this rule with other points'} · opens YouTube (free)</div></>) : <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>No verified video for this rule yet.</div>}
+                    {!removed && (effId ? <VideoPlayer id={effId} label={ov?.youtubeId ? 'Admin video' : r.video.label} by={ov?.youtubeId ? 'Replaced by the app admin' : `${r.video.by} · ${r.video.kind === 'own' ? 'about this rule' : 'covers this rule with other points'}`} /> : <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>No verified video for this rule yet.</div>)}
+                    {isAdmin && <VideoAdminControls videoKey={vKey} override={ov} hasVideo={!!effId} onSaved={setOverrides} />}
                     <QuickCheck key={r.id} kind="grammar" id={r.id} title={r.title} quiz={getQuiz('grammar', r.id)} best={b} onSaved={() => refresh && refresh()} />
                   </div>
                 )}

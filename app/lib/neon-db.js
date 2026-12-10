@@ -76,7 +76,7 @@ let cacheAt = 0;
 // Assemble the legacy document shape from the tables.
 async function loadAll(q) {
   const db = _emptyDb();
-  const [users, sessions, progress, groups, tokens, attempts, reports, announcements, blocks] = await Promise.all([
+  const [users, sessions, progress, groups, tokens, attempts, reports, announcements, blocks, meta] = await Promise.all([
     q.query('SELECT data FROM mufa_users'),
     q.query('SELECT data FROM mufa_sessions'),
     q.query('SELECT user_id, data FROM mufa_progress'),
@@ -86,6 +86,7 @@ async function loadAll(q) {
     q.query('SELECT data FROM mufa_reports'),
     q.query('SELECT data FROM mufa_announcements'),
     q.query('SELECT user_id, data FROM mufa_blocks'),
+    q.query("SELECT v FROM mufa_meta WHERE k = 'videoOverrides'"),
   ]);
   db.users = users.rows.map((r) => r.data);
   db.sessions = sessions.rows.map((r) => r.data);
@@ -96,6 +97,9 @@ async function loadAll(q) {
   db.reports = reports.rows.map((r) => r.data);
   db.announcements = announcements.rows.map((r) => r.data);
   for (const r of blocks.rows) db.blocks[r.user_id] = r.data;
+  // Admin video overrides live in mufa_meta (a small top-level map, like in
+  // the Blob document) so they survive exactly the same on both engines.
+  db.videoOverrides = (meta.rows[0] && meta.rows[0].v) || {};
   if (_afterLoad) _afterLoad(db);
   return db;
 }
@@ -168,6 +172,11 @@ async function persistAll(tx, db) {
       );
     }
   }
+  // Admin video overrides: a small top-level map kept in mufa_meta.
+  await tx.query(
+    "INSERT INTO mufa_meta (k, v) VALUES ('videoOverrides', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v",
+    [JSON.stringify(db.videoOverrides || {})],
+  );
 }
 
 // Test hook: pg-mem may not implement advisory locks; production always

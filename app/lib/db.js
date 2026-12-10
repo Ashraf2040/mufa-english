@@ -80,6 +80,13 @@ export function emptyDb() {
     // Blocks: { blockerUserId: [blockedUserId, ...] } — blocked users are
     // hidden for the blocker only.
     blocks: {},
+    // Admin video overrides: { "<videoKey>": { removed: true } | { youtubeId, by, at } }
+    // videoKey is "sound:<sym>" for a Sounds video or "grammar:<ruleId>" for a
+    // Grammar rule video. No override = the built-in YouTube video plays.
+    // A "removed" override hides that video for everyone; a youtubeId override
+    // plays the admin's replacement video instead (e.g. the admin's own filming,
+    // uploaded to YouTube and pasted as a link).
+    videoOverrides: {},
   };
 }
 
