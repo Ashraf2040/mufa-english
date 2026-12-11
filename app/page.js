@@ -20,6 +20,7 @@ import { speak, stopSpeak, getRecognizer, sayReham, isMuted, setMuted, unlockSpe
 import InterviewTab from './components/InterviewTab';
 import DialoguePlayer from './components/DialoguePlayer';
 import { useLessonAudio } from './lib/useLessonAudio';
+import dialogueAudio from './data/dialogueAudio.json';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
 import PlacementTest from './components/PlacementTest';
@@ -170,6 +171,19 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   const [dialogue, setDialogue] = useState(false);
   const isReading = lesson.skill === 'Reading';
   const narration = useLessonAudio(lesson.id);
+  // Non-Reading lessons ship one recorded scene per lesson (same pipeline as
+  // the Real Life dialogues); per-line Listen plays that line's segment.
+  // Scene ids are URL-safe slugs of the lesson id (see generate-lesson-audio.mjs).
+  const sceneId = lesson.id.replace(/[^a-zA-Z0-9-]+/g, '-');
+  const sceneCues = isReading ? null : dialogueAudio[sceneId];
+  const hasSceneAudio = Array.isArray(sceneCues) && sceneCues.length === lesson.script.length;
+  const playLine = (i) => {
+    stopSpeak();
+    narration.play(`line-${i}`, `/dialogue-audio/${sceneId}.mp3`, {
+      start: sceneCues[i],
+      end: i + 1 < sceneCues.length ? sceneCues[i + 1] : undefined,
+    });
+  };
   const playReading = (line = null) => {
     stopSpeak();
     const item = lesson.script.length === 1 || line === null ? 'all' : line;
@@ -220,15 +234,15 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
                 ? lesson.script.length > 1 && <button type="button" className="btn btn-sm" onClick={() => playReading()}>{narration.label('all', '🔊 Listen to the full passage')}</button>
                 : <button className="btn btn-sm" onClick={() => setDialogue(true)}>🎭 Play the whole scene</button>}
             </div>
-            {isReading && <audio ref={narration.audio} preload="none" />}
+            {(isReading || hasSceneAudio) && <audio ref={narration.audio} preload="none" />}
             {narration.error && <p className="error" role="alert">{narration.error}</p>}
             <div className="script">
               {lesson.script.map((s, i) => (
                 <div key={i} className={`bubble ${s.who === 'You' ? 'me' : 'them'}`}>
                   <span className="who">{displaySpeaker(s.who, first)}</span>{s.text}
                   <div style={{ marginTop: 6 }}><button type="button" className="btn soft btn-sm"
-                    onClick={() => isReading ? playReading(i) : speak(s.text)}>
-                    {isReading ? narration.label(lesson.script.length === 1 ? 'all' : i, '🔊 Listen') : '🔊 Listen'}
+                    onClick={() => isReading ? playReading(i) : hasSceneAudio ? playLine(i) : speak(s.text)}>
+                    {isReading ? narration.label(lesson.script.length === 1 ? 'all' : i, '🔊 Listen') : hasSceneAudio ? narration.label(`line-${i}`, '🔊 Listen') : '🔊 Listen'}
                   </button></div>
                 </div>
               ))}
@@ -269,7 +283,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
           </div>
         )}
         {dialogue && (
-          <DialoguePlayer title={lesson.title} task="Listen to the whole scene as a two-voice dialogue." lines={lesson.script} first={first} onClose={() => setDialogue(false)} />
+          <DialoguePlayer title={lesson.title} task="Listen to the whole scene as a two-voice dialogue." lines={lesson.script} first={first} sceneId={sceneId} onClose={() => setDialogue(false)} />
         )}
         <button className="btn ghost btn-sm no-print" style={{ marginTop: 12 }} onClick={onClose}>Close</button>
       </div>

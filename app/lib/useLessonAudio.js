@@ -16,7 +16,7 @@ export function useLessonAudio(scope) {
     if (stopPrevious === stop) stopPrevious = undefined;
     const player = audio.current;
     if (player) {
-      player.onended = player.onerror = null;
+      player.onended = player.onerror = player.ontimeupdate = null;
       player.pause();
     }
     current.current = null;
@@ -33,7 +33,7 @@ export function useLessonAudio(scope) {
       if (stopPrevious === stop) stopPrevious = undefined;
       current.current = null;
       if (player) {
-        player.onended = player.onerror = null;
+        player.onended = player.onerror = player.ontimeupdate = null;
         player.pause();
         player.removeAttribute('src');
         player.load();
@@ -41,7 +41,9 @@ export function useLessonAudio(scope) {
     };
   }, [scope, stop]);
 
-  function play(item, src) {
+  // segment: optional { start, end } in seconds to play one line out of a
+  // shared scene recording instead of the whole file.
+  function play(item, src, segment) {
     const player = audio.current;
     if (!player) return;
     const wasActive = current.current === item;
@@ -62,6 +64,10 @@ export function useLessonAudio(scope) {
       player.src = src;
       player.onended = ended;
       player.onerror = fail;
+      if (segment && typeof segment.start === 'number') player.currentTime = segment.start;
+      player.ontimeupdate = segment && typeof segment.end === 'number'
+        ? () => { if (player.currentTime >= segment.end) ended(); }
+        : null;
       // Call play directly from the tap, before any async work (iPhone Safari).
       const started = player.play();
       setActive({ item, loading: true });
