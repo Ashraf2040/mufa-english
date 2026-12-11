@@ -7,10 +7,10 @@ export const dynamic = 'force-dynamic';
 // dashboard blocks it anyway), but CAN delete another admin, so the
 // owner can remove a test admin account.
 export async function DELETE(req, { params }) {
+  const { id } = await params;
   try {
     const auth = await requireAdmin();
     if (!auth) return Response.json({ error: 'forbidden', message: 'Admin only.' }, { status: 403 });
-    const id = params.id;
     if (id === auth.user.id) return Response.json({ error: 'cannot_delete_self' }, { status: 400 });
     const target = auth.db.users.find((u) => u.id === id);
     if (!target) return Response.json({ error: 'user_not_found' }, { status: 404 });

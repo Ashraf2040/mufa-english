@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 // invite code. Without a code, the request is saved as a pending request
 // for the creator to approve — the learner is NOT added as a member.
 export async function POST(req, { params }) {
+  const { id } = await params;
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -15,7 +16,7 @@ export async function POST(req, { params }) {
     const body = await req.json().catch(() => ({}));
     const code = String(body?.inviteCode || '').trim().toUpperCase();
     const out = await mutateDb(async (db) => {
-      const g = db.groups.find((x) => x.id === params.id);
+      const g = db.groups.find((x) => x.id === id);
       if (!g) return null;
       if (isGroupMember(g, auth.user.id)) return { group: { ...g, messages: g.messages.slice(-50) }, already: true };
       if (g.private !== false) {

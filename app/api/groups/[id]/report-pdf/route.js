@@ -44,10 +44,11 @@ const head = (title, sub) => `<div class="hd"><div><div class="logo">MUFA <span>
 const shell = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body><div class="tools no-print"><b>${esc(title)}</b><button onclick="window.print()">Print / Save as PDF</button><span style="opacity:.85">Tip: you can type in the teacher comment box before printing.</span></div>${body}</body></html>`;
 
 export async function GET(req, { params }) {
+  const { id } = await params;
   try {
     const auth = await requireUser();
     if (!auth) return new Response('Please sign in first.', { status: 401 });
-    const g = auth.db.groups.find((x) => x.id === params.id);
+    const g = auth.db.groups.find((x) => x.id === id);
     if (!g) return new Response('Group not found.', { status: 404 });
     if (g.creatorId !== auth.user.id) return new Response('Only the team manager can open these reports.', { status: 403 });
     const sp = new URL(req.url).searchParams;

@@ -62,7 +62,7 @@ export function clearSessionCookie() {
 // Returns { user, db } or null when there is no valid session.
 // Throws StorageNotConfigured when Blob storage is not set up.
 export async function requireUser() {
-  const token = cookies().get(COOKIE_NAME)?.value;
+  const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   const db = await loadDb();
   const hash = hashToken(token);

@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 // Approve (or decline) a pending join request. Only the group creator
 // may do this — groups are private by default.
 export async function POST(req, { params }) {
+  const { id } = await params;
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
@@ -11,7 +12,7 @@ export async function POST(req, { params }) {
     const userId = String(body?.userId || '');
     const approve = body?.approve !== false;
     const out = await mutateDb(async (db) => {
-      const g = db.groups.find((x) => x.id === params.id);
+      const g = db.groups.find((x) => x.id === id);
       if (!g) return null;
       if (g.creatorId !== auth.user.id) return { error: 'not_creator' };
       if (!Array.isArray(g.pending)) g.pending = [];

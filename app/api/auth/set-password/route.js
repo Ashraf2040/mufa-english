@@ -33,7 +33,7 @@ export async function POST(req) {
     });
     if (result.error === 'account_not_found') return Response.json({ error: 'account_not_found', message: 'No account was found for that email.' }, { status: 404 });
     if (result.error === 'password_already_set') return Response.json({ error: 'password_already_set', message: 'This account already has a password — sign in with it, or use “Forgot password?” if you have forgotten it.' }, { status: 403 });
-    cookies().set(sessionCookie(token));
+    (await cookies()).set(sessionCookie(token));
     return Response.json({ user: result.user });
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
 }

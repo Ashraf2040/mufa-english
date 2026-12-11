@@ -12,12 +12,14 @@ export const metadata = {
   description: 'A real audio/video call with friends in MUFA English.',
 };
 
-export default function LiveRoomPage({ params, searchParams }) {
-  const code = String(params?.code || '').toUpperCase();
-  const name = String(searchParams?.name || '').trim();
-  const isHost = searchParams?.host === '1';
-  const video = searchParams?.video !== '0';
-  const coach = searchParams?.coach === '1';
+export default async function LiveRoomPage({ params, searchParams }) {
+  const route = await params;
+  const query = await searchParams;
+  const code = String(route?.code || '').toUpperCase();
+  const name = String(query?.name || '').trim();
+  const isHost = query?.host === '1';
+  const video = query?.video !== '0';
+  const coach = query?.coach === '1';
   return (
     <main className="main" style={{ maxWidth: 860, margin: '0 auto' }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 4px 4px' }}>

@@ -7,10 +7,11 @@ const num = (v) => (typeof v === 'number' ? v : (v && typeof v.score === 'number
 // MANAGER (creator) only: per member lessons done, average score, XP,
 // streak, certificates, last active. Chat content is never included.
 export async function GET(req, { params }) {
+  const { id } = await params;
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
-    const g = auth.db.groups.find((x) => x.id === params.id);
+    const g = auth.db.groups.find((x) => x.id === id);
     if (!g) return Response.json({ error: 'group_not_found' }, { status: 404 });
     if (g.creatorId !== auth.user.id) return Response.json({ error: 'forbidden', message: 'Only the team manager can see team progress.' }, { status: 403 });
     const rows = g.members.map((uid) => {

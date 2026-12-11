@@ -21,7 +21,7 @@ export async function POST(req) {
     const token = newSessionToken();
     db.sessions.push({ tokenHash: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + 30 * 86400000).toISOString() });
     await saveDb(db);
-    cookies().set(sessionCookie(token));
+    (await cookies()).set(sessionCookie(token));
     return Response.json({ user: publicUser(user) });
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
 }

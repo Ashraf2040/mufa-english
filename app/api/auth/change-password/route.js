@@ -18,7 +18,7 @@ export async function POST(req) {
     const allowedIp = await recordRateLimit(`change-password:ip:${ip}`);
     if (!allowed || !allowedIp) return Response.json({ error: 'too_many_attempts', message: 'Too many attempts — please wait an hour and try again.' }, { status: 429 });
 
-    const currentTokenHash = hashToken(cookies().get(COOKIE_NAME)?.value || '');
+    const currentTokenHash = hashToken((await cookies()).get(COOKIE_NAME)?.value || '');
     const result = await mutateDb(async (db) => {
       const user = db.users.find((u) => u.id === auth.user.id);
       if (!user) return { error: 'unauthorized' };

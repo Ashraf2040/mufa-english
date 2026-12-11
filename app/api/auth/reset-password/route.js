@@ -36,7 +36,7 @@ export async function POST(req) {
     });
     if (result.error === 'invalid_token') return Response.json({ error: 'invalid_token', message: 'This reset link is not valid or has already been used. Please request a new one.' }, { status: 400 });
     if (result.error === 'token_expired') return Response.json({ error: 'token_expired', message: 'This reset link has expired (links last 1 hour). Please request a new one.' }, { status: 400 });
-    cookies().set(sessionCookie(newToken));
+    (await cookies()).set(sessionCookie(newToken));
     return Response.json({ user: result.user });
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
 }
