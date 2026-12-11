@@ -18,7 +18,7 @@ for (const [level, list] of Object.entries(CONVERSATIONS)) {
   for (const c of list) scenes.push([c.id, c.lines.length]);
   SITUATIONS[level].forEach((s, i) => scenes.push([`situation-${level}-${i + 1}`, s.lines.length]));
 }
-for (const l of LESSONS) if (l.skill !== 'Reading') scenes.push([l.id, l.script.length]);
+for (const l of LESSONS) if (l.skill !== 'Reading') scenes.push([l.id.replace(/[^a-zA-Z0-9-]+/g, '-'), l.script.length]);
 let failures = 0;
 const fail = (msg) => { console.log('FAIL ' + msg); failures++; };
 for (const [id, n] of scenes) {
