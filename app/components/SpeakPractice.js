@@ -1,18 +1,20 @@
 'use client';
 import { useState, useRef } from 'react';
-import { getRecognizer, srSupported, speak, stopSpeak, unlockSpeech } from '../lib/speech';
+import { getRecognizer, srSupported, stopSpeak } from '../lib/speech';
+import { useLessonAudio, stopLessonAudio } from '../lib/useLessonAudio';
 import { scoreHeard, letterMarks } from '../lib/speakScore';
 
 // Say-it practice: recognition-based and approximate. The server re-scores what the browser heard.
-export default function SpeakPractice({ kind, id, title, words, tip, best, refresh }) {
+export default function SpeakPractice({ kind, id, title, words, tip, best, refresh, audioKey }) {
   const [res, setRes] = useState({}); // word -> {heard, score, marks, alts}
   const [live, setLive] = useState(null);
   const [msg, setMsg] = useState('');
   const recRef = useRef(null);
   const supported = srSupported();
-  const hear = (w) => { unlockSpeech(); speak(w); };
+  const wordAudio = useLessonAudio(audioKey);
+  const hear = (i) => { stopSpeak(); wordAudio.play(i, `/phonics-audio/${audioKey}-${i + 1}.mp3`); };
   const listen = (w) => {
-    setMsg(''); stopSpeak();
+    setMsg(''); stopLessonAudio(); stopSpeak();
     const r = getRecognizer();
     if (!r) { setMsg('This browser cannot listen. Try Chrome on Android or on a computer.'); return; }
     r.maxAlternatives = 5; recRef.current = r; setLive(w);
@@ -39,13 +41,15 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
       <h3 style={{ margin: '0 0 4px' }}>🎤 Say it {typeof best === 'number' && <span className="muted" style={{ fontWeight: 600, fontSize: 13 }}>· best average {best}%</span>}</h3>
       <p className="muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>Tap the mic and say the word. The app uses your browser&apos;s speech recognition. It guesses a real word from what it hears, so scores are approximate and are not a teacher&apos;s ear.</p>
       {!supported && <div className="notice" style={{ margin: '0 0 8px' }}>This browser cannot listen to you (iPhone Safari often cannot). You can still tap &quot;Hear it&quot; and say the words out loud. For a score, use Chrome on Android or on a computer.</div>}
-      {words.map((w) => {
+      <audio ref={wordAudio.audio} preload="none" />
+      {wordAudio.error && <p className="error" role="alert">{wordAudio.error}</p>}
+      {words.map((w, i) => {
         const r = res[w];
         return (
           <div key={w} style={{ background: 'var(--card)', border: '1px solid var(--warnline)', borderRadius: 12, padding: '8px 10px', marginBottom: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 22, fontWeight: 800, flex: 1 }}>{w}</span>
-              <button className="btn btn-sm ghost" onClick={() => hear(w)}>🔊 Hear it</button>
+              <button className="btn btn-sm ghost" onClick={() => hear(i)}>{wordAudio.label(i, '🔊 Hear it')}</button>
               <button className="btn btn-sm" disabled={!supported || live !== null} onClick={() => listen(w)} aria-label={'Say ' + w}>{live === w ? '… listening' : '🎤'}</button>
             </div>
             {r && (

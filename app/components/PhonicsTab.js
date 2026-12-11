@@ -2,7 +2,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
-import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
+import { stopSpeak } from '../lib/speech';
+import { useLessonAudio } from '../lib/useLessonAudio';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
 import VideoPlayer from './VideoPlayer';
@@ -30,7 +31,7 @@ export default function PhonicsTab({ user, progress, refresh }) {
   const list = SOUNDS.filter((s) => filter === 'all' || s.group === filter);
   const cur = sel ? SOUNDS.find((s) => s.sym === sel) : null;
   const svg = useMemo(() => (cur ? mouthSvg(cur.mouth) : ''), [cur]);
-  const hear = (words) => { unlockSpeech(); speak(words.join('. ... ') + '.'); };
+  const wordsAudio = useLessonAudio(sel);
 
   if (cur) {
     const i = SOUNDS.indexOf(cur);
@@ -48,7 +49,7 @@ export default function PhonicsTab({ user, progress, refresh }) {
             <div style={{ width: 720, maxWidth: 'none', margin: '0 auto 30px', background: '#f7f9fc', borderRadius: 12, overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: svg.replace(/width="530" height="400"/, 'style="width:720px;height:auto;display:block"') }} />
           </div>
         )}
-        <button className="btn ghost btn-sm" onClick={() => { stopSpeak(); setSel(null); }}>← All 44 sounds</button>
+        <button className="btn ghost btn-sm" onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(null); }}>← All 44 sounds</button>
         <div className="card" style={{ marginTop: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 44, fontWeight: 800, fontFamily: 'Georgia,serif', color: 'var(--ink)' }}>/{cur.sym}/</div>
@@ -67,18 +68,20 @@ export default function PhonicsTab({ user, progress, refresh }) {
           <h3 style={{ margin: '12px 0 4px' }}>Practice words</h3>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {cur.words.map((w) => <span key={w} className="pill" style={{ background: 'var(--tint)', border: '1px solid var(--tealline)', borderRadius: 999, padding: '6px 14px', fontWeight: 700 }}>{w}</span>)}
-            <button className="btn btn-sm" onClick={() => hear(cur.words)}>🔊 Hear the words</button>
+            <button className="btn btn-sm" onClick={() => { stopSpeak(); wordsAudio.play('words', `/phonics-audio/sound-${i + 1}.mp3`); }}>{wordsAudio.label('words', '🔊 Hear the words')}</button>
+            <audio ref={wordsAudio.audio} preload="none" />
           </div>
+          {wordsAudio.error && <p className="error" role="alert">{wordsAudio.error}</p>}
           <div className="notice" style={{ marginTop: 12 }}><b>Common mistake:</b> {cur.mistake}</div>
           {!removed && <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>}
           {!removed && <VideoPlayer id={effId} label={ov?.youtubeId ? 'Admin video' : v.label} by={ov?.youtubeId ? 'Replaced by the app admin' : (cur.video ? KIND[v.kind] : 'Full course')} />}
           {isAdmin && <VideoAdminControls videoKey={videoKey} override={ov} hasVideo={!removed} onSaved={setOverrides} />}
-          <SpeakPractice key={'sp' + cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />
-          <QuickCheck key={cur.sym} kind="phonics" id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
+          <SpeakPractice key={'sp' + cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />
+          <QuickCheck key={cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} onClick={() => { stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>← /{SOUNDS[i - 1]?.sym}/</button>
-          <button className="btn" style={{ flex: 1 }} disabled={i === SOUNDS.length - 1} onClick={() => { stopSpeak(); setSel(SOUNDS[i + 1].sym); }}>/{SOUNDS[i + 1]?.sym}/ →</button>
+          <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>← /{SOUNDS[i - 1]?.sym}/</button>
+          <button className="btn" style={{ flex: 1 }} disabled={i === SOUNDS.length - 1} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i + 1].sym); }}>/{SOUNDS[i + 1]?.sym}/ →</button>
         </div>
       </div>
     );

@@ -19,6 +19,7 @@ import { humanError } from './lib/human-error';
 import { speak, stopSpeak, getRecognizer, sayReham, isMuted, setMuted, unlockSpeech } from './lib/speech';
 import InterviewTab from './components/InterviewTab';
 import DialoguePlayer from './components/DialoguePlayer';
+import { useLessonAudio } from './lib/useLessonAudio';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
 import PlacementTest from './components/PlacementTest';
@@ -167,6 +168,13 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState('');
   const [dialogue, setDialogue] = useState(false);
+  const isReading = lesson.skill === 'Reading';
+  const narration = useLessonAudio(lesson.id);
+  const playReading = (line = null) => {
+    stopSpeak();
+    const item = lesson.script.length === 1 || line === null ? 'all' : line;
+    narration.play(item, `/reading-audio/${lesson.id}${item === 'all' ? '' : `-${item + 1}`}.mp3`);
+  };
   const q = lesson.questions[qi];
   function pick(i) {
     if (picked !== null) return;
@@ -180,6 +188,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
       const correct = all.filter((a, idx) => a === lesson.questions[idx].answer).length;
       const score = Math.round((correct / lesson.questions.length) * 100);
       setFinalResult({ score, correct, total: lesson.questions.length, answers: all });
+      if (isReading) narration.stop();
       setFinished(true);
       onDone({ score, correct, total: lesson.questions.length, answers: all });
     }
@@ -207,13 +216,20 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
         {!finished ? (
           <>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0 2px' }}>
-              <button className="btn btn-sm" onClick={() => setDialogue(true)}>🎭 Play the whole scene</button>
+              {isReading
+                ? lesson.script.length > 1 && <button type="button" className="btn btn-sm" onClick={() => playReading()}>{narration.label('all', '🔊 Listen to the full passage')}</button>
+                : <button className="btn btn-sm" onClick={() => setDialogue(true)}>🎭 Play the whole scene</button>}
             </div>
+            {isReading && <audio ref={narration.audio} preload="none" />}
+            {narration.error && <p className="error" role="alert">{narration.error}</p>}
             <div className="script">
               {lesson.script.map((s, i) => (
                 <div key={i} className={`bubble ${s.who === 'You' ? 'me' : 'them'}`}>
                   <span className="who">{displaySpeaker(s.who, first)}</span>{s.text}
-                  <div style={{ marginTop: 6 }}><button className="btn soft btn-sm" onClick={() => speak(s.text)}>🔊 Listen</button></div>
+                  <div style={{ marginTop: 6 }}><button type="button" className="btn soft btn-sm"
+                    onClick={() => isReading ? playReading(i) : speak(s.text)}>
+                    {isReading ? narration.label(lesson.script.length === 1 ? 'all' : i, '🔊 Listen') : '🔊 Listen'}
+                  </button></div>
                 </div>
               ))}
             </div>
@@ -268,6 +284,8 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
   const [lesson, setLesson] = useState(null);
   const [dialogue, setDialogue] = useState(null);
   const [letter, setLetter] = useState(PHONICS[0]);
+  const letterAudio = useLessonAudio(skill);
+  const hearLetter = (p) => { stopSpeak(); letterAudio.play(p.letter, `/phonics-audio/letter-${p.letter}.mp3`); };
   const [heard, setHeard] = useState('');
   const [listening, setListening] = useState(false);
   const lessons = lessonsFor(level, skill);
@@ -279,6 +297,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
     } catch (e) { /* offline/storage error: score still shown locally */ }
   }
   function tryPhonics() {
+    letterAudio.stop();
     const r = getRecognizer();
     if (!r) { setHeard('Voice recognition is not available here — say the word aloud and tap “I said it!” below.'); return; }
     setListening(true);
@@ -320,9 +339,11 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
         {skill === 'Phonics' ? (
           <div style={{ marginTop: 12 }}>
             <h3>Phonics A–Z — tap a letter</h3>
+            <audio ref={letterAudio.audio} preload="none" />
+            {letterAudio.error && <p className="error" role="alert">{letterAudio.error}</p>}
             <div className="phonics-grid">
               {PHONICS.map((p) => (
-                <button key={p.letter} className={`phonics-btn ${letter.letter === p.letter ? 'sel' : ''}`} onClick={() => { setLetter(p); speak(`${p.letter}. ${p.word}. ${p.sentence}`); }}>{p.letter}</button>
+                <button key={p.letter} className={`phonics-btn ${letter.letter === p.letter ? 'sel' : ''}`} onClick={() => { setLetter(p); hearLetter(p); }}>{p.letter}</button>
               ))}
             </div>
             <div className="card" style={{ background: 'var(--tint)', marginTop: 12 }}>
@@ -330,7 +351,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
               <p className="muted">Sound: <b>{letter.sound}</b></p>
               <p>“{letter.sentence}”</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button className="btn btn-sm" onClick={() => speak(`${letter.letter}. ${letter.word}. ${letter.sentence}`)}>🔊 Hear it</button>
+                <button className="btn btn-sm" onClick={() => hearLetter(letter)}>{letterAudio.label(letter.letter, '🔊 Hear it')}</button>
                 <button className="btn coral btn-sm" onClick={tryPhonics}>{listening ? '● Listening…' : '🎤 Say the word'}</button>
               </div>
               {heard && <p className="muted" style={{ marginTop: 8 }}>{heard}</p>}
@@ -508,7 +529,10 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
   const q = COACH_QUESTIONS[level][qi];
   const st = PRON_STAGES[stage - 1];
   const best = progress?.pronStages || {};
+  const coachAudio = useLessonAudio('coach');
+  const playCoach = (item, name) => { stopSpeak(); coachAudio.play(item, `/coach-audio/${name}.mp3`); };
   function record(setText) {
+    coachAudio.stop();
     const r = getRecognizer();
     if (!r) { setText('Voice recognition is not available in this browser — please type your answer.'); return; }
     setListening(true);
@@ -528,6 +552,7 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
     } catch (e) {}
   }
   function tryStage() {
+    coachAudio.stop();
     const r = getRecognizer();
     if (!r) { setStageHeard('Voice recognition is not available — read the sentence aloud three times, then tap “I practised it”.'); return; }
     setListening(true);
@@ -556,11 +581,13 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
           <div><h2 style={{ margin: 0 }}>Coach Reham</h2><p className="muted" style={{ margin: '4px 0' }}>Answer my questions by voice or typing, {first}. I will assess your pronunciation, fluency, grammar and vocabulary — and estimate your level.</p></div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-          {LEVELS.map((lv) => (<button key={lv} className={`btn btn-sm ${level === lv ? '' : 'ghost'}`} onClick={() => { setLevel(lv); setQi(0); setResult(null); setAnswer(''); }}>{lv}</button>))}
+          {LEVELS.map((lv) => (<button key={lv} className={`btn btn-sm ${level === lv ? '' : 'ghost'}`} onClick={() => { coachAudio.stop(); setLevel(lv); setQi(0); setResult(null); setAnswer(''); }}>{lv}</button>))}
         </div>
         <h3 style={{ marginTop: 14 }}>Question {qi + 1} of 5 in this session — {level} (25-question bank)</h3>
         <p style={{ fontSize: 16, fontWeight: 700 }}>{q.q}</p>
-        <button className="btn soft btn-sm" onClick={() => speak(q.q)}>🔊 Hear the question</button>
+        <audio ref={coachAudio.audio} preload="none" />
+        <button className="btn soft btn-sm" onClick={() => playCoach('question', `${level}-${qi + 1}-question`)}>{coachAudio.label('question', '🔊 Hear the question')}</button>
+        {coachAudio.error && <p className="error" role="alert">{coachAudio.error}</p>}
         <textarea className="textarea" rows={3} value={answer} onChange={(e) => { setAnswer(e.target.value); setAnswerVia('typed'); setAnswerConf(null); }} placeholder="Type your answer here, or tap the microphone…" />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn coral" onClick={() => record(setAnswer)}>{listening ? '● Listening…' : '🎤 Answer by voice'}</button>
@@ -578,12 +605,12 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
               <div key={lbl} className="meter-row"><span className="lbl">{lbl}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
             ))}
             <p className="muted"><b>Model answer:</b> “{q.model}”</p>
-            <button className="btn soft btn-sm" onClick={() => speak(q.model)}>🔊 Hear the model answer</button>
+            <button className="btn soft btn-sm" onClick={() => playCoach('model', `${level}-${qi + 1}-model`)}>{coachAudio.label('model', '🔊 Hear the model answer')}</button>
             <ul>{result.tips.map((t, i) => <li key={i} className="small">{t}</li>)}</ul>
             <p className="small">Reham&apos;s tip for {first}: {q.tip}</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn btn-sm" onClick={() => onReport({ title: 'Reham Coach Assessment', score: result.overall, rows: [['Level', level], ['Question', q.q], ['Your answer', answer.slice(0, 200)], ['Overall', `${result.overall} / 100`], ['Estimated CEFR', `${result.cefr}${result.rough ? ' (rough — typed answer)' : ''}`], ['Pronunciation', result.pronunciation === null ? 'Not assessed (typed answer)' : `${result.pronunciation} / 100`], ['Fluency', result.fluency], ['Grammar', result.grammar], ['Vocabulary', result.vocabulary]], strengths: result.overall >= 70 ? ['You answered in full sentences.'] : ['You tried the question — that is how speaking improves.'], improvements: result.tips.slice(0, 2), tips: result.tips })}>📄 Print report</button>
-              <button className="btn ghost btn-sm" onClick={() => { setQi((qi + 1) % 5); setResult(null); setAnswer(''); setAnswerVia('typed'); setAnswerConf(null); setCoachErr(''); }}>Next question →</button>
+              <button className="btn ghost btn-sm" onClick={() => { coachAudio.stop(); setQi((qi + 1) % 5); setResult(null); setAnswer(''); setAnswerVia('typed'); setAnswerConf(null); setCoachErr(''); }}>Next question →</button>
             </div>
           </div>
         )}
@@ -595,7 +622,7 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
           {PRON_STAGES.map((s) => {
             const unlocked = s.stage === 1 || (best[String(s.stage - 1)] || 0) >= 70;
             return (
-              <button key={s.stage} disabled={!unlocked} className={`btn btn-sm ${stage === s.stage ? '' : 'ghost'}`} onClick={() => { setStage(s.stage); setStageScore(null); setStageHeard(''); }}>
+              <button key={s.stage} disabled={!unlocked} className={`btn btn-sm ${stage === s.stage ? '' : 'ghost'}`} onClick={() => { coachAudio.stop(); setStage(s.stage); setStageScore(null); setStageHeard(''); }}>
                 Stage {s.stage} {best[String(s.stage)] ? `• ${best[String(s.stage)]}` : unlocked ? '' : '🔒'}
               </button>
             );
@@ -605,7 +632,7 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
         <p className="muted">Focus: {st.focus}</p>
         <p style={{ fontSize: 16, fontWeight: 600 }}>“{st.text}”</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-sm" onClick={() => speak(st.text)}>🔊 Hear Reham</button>
+          <button className="btn btn-sm" onClick={() => playCoach('stage', `stage-${st.stage}`)}>{coachAudio.label('stage', '🔊 Hear the example')}</button>
           <button className="btn coral btn-sm" onClick={tryStage}>{listening ? '● Listening…' : '🎤 Say it & get scored'}</button>
         </div>
         {stageHeard && <p className="muted" style={{ marginTop: 8 }}>{stageHeard}</p>}

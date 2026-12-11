@@ -2,24 +2,28 @@
 import { useState } from 'react';
 import { PATTERNS, SYLLABLES, VOWELS } from '../data/wordPatterns';
 import { getQuiz } from '../data/quickChecks';
-import { speak, stopSpeak, unlockSpeech } from '../lib/speech';
+import { stopSpeak } from '../lib/speech';
+import { useLessonAudio } from '../lib/useLessonAudio';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
 
-const hear = (words) => { unlockSpeech(); speak(words.join('. ... ') + '.'); };
 const chip = { background: 'var(--tint)', border: '1px solid var(--tealline)', borderRadius: 999, padding: '6px 14px', fontWeight: 700 };
 
 export default function WordPatterns({ checks, refresh, speakBest = {} }) {
   const [sel, setSel] = useState(null);
   const best = (k) => checks[k];
+  const wordsAudio = useLessonAudio(sel);
+  const hear = () => { stopSpeak(); wordsAudio.play('words', `/phonics-audio/pattern-${sel}.mp3`); };
   if (sel) {
     const isV = sel === 'vowels';
     const p = isV ? null : PATTERNS.find((x) => x.id === sel);
     const id = isV ? 'all' : p.id;
     return (
       <div>
-        <button className="btn ghost btn-sm" onClick={() => { stopSpeak(); setSel(null); }}>← Word patterns</button>
+        <button className="btn ghost btn-sm" onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(null); }}>← Word patterns</button>
         <div className="card" style={{ marginTop: 10 }}>
+          <audio ref={wordsAudio.audio} preload="none" />
+          {wordsAudio.error && <p className="error" role="alert">{wordsAudio.error}</p>}
           {isV ? (
             <>
               <h2 style={{ marginTop: 0 }}>How vowels are pronounced</h2>
@@ -36,7 +40,7 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
                 <li><b>Open syllable or magic e</b>: the vowel is long. me, go, cake, bike, home, cute.</li>
               </ul>
               <p className="muted" style={{ fontSize: 13 }}>There are exceptions in English (for example "put", "love", "give"). Learn those as sight words.</p>
-              <button className="btn btn-sm" onClick={() => hear(['cat', 'cake', 'bed', 'me', 'sit', 'bike', 'hot', 'home', 'cup', 'cute'])}>🔊 Hear short and long vowels</button>
+              <button className="btn btn-sm" onClick={hear}>{wordsAudio.label('words', '🔊 Hear short and long vowels')}</button>
             </>
           ) : (
             <>
@@ -49,12 +53,12 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
               <h3 style={{ margin: '12px 0 4px' }}>Example words</h3>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 {p.words.map((w) => <span key={w} style={chip}>{w}</span>)}
-                <button className="btn btn-sm" onClick={() => hear(p.words)}>🔊 Hear the words</button>
+                <button className="btn btn-sm" onClick={hear}>{wordsAudio.label('words', '🔊 Hear the words')}</button>
               </div>
               <div className="notice" style={{ marginTop: 12 }}><b>Remember:</b> {p.tip}</div>
             </>
           )}
-          {!isV && <SpeakPractice key={'sp' + sel} kind="pattern" id={p.id} title={p.name} words={p.words} tip={p.tip} best={(() => { const v = p.words.map((w) => speakBest['pattern:' + p.id + ':' + w]).filter((x) => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; })()} refresh={refresh} />}
+          {!isV && <SpeakPractice key={'sp' + sel} kind="pattern" audioKey={`pattern-${p.id}`} id={p.id} title={p.name} words={p.words} tip={p.tip} best={(() => { const v = p.words.map((w) => speakBest['pattern:' + p.id + ':' + w]).filter((x) => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; })()} refresh={refresh} />}
           <QuickCheck key={sel} kind={isV ? 'vowels' : 'pattern'} id={id} title={isV ? 'How vowels are pronounced' : p.name} quiz={getQuiz(isV ? 'vowels' : 'pattern', id)} best={best((isV ? 'vowels:' : 'pattern:') + id)} onSaved={() => refresh && refresh()} />
         </div>
       </div>

@@ -35,3 +35,5 @@ export const VOWEL_CHECK = [
   ['"o" in "home" says…', ['/əʊ/', '/ɒ/', '/ʌ/', '/ɔː/'], 0],
   ['A vowel in a closed syllable (like "cup") is usually…', ['short', 'long', 'silent', 'a diphthong'], 0],
 ];
+
+export const VOWEL_AUDIO_WORDS = VOWELS.flatMap(({ short, long }) => [short[1], long[1]]);

@@ -1,0 +1,3 @@
+Synthetic British English pronunciation examples, generated offline using eSpeak NG.
+No user data, source engine or speech models are bundled in these files.
+Upstream engine and its license: https://github.com/espeak-ng/espeak-ng/
