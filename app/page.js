@@ -364,14 +364,14 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
             {CONVERSATIONS[level].map((c) => (
               <div key={c.id} className="lesson-row">
                 <div><b>{c.title}</b><div className="small">{c.lines.length} lines • Task: {c.task}</div></div>
-                <button className="btn btn-sm" onClick={() => setDialogue({ title: c.title, task: c.task, lines: c.lines })}>▶ Play dialogue</button>
+                <button className="btn btn-sm" onClick={() => setDialogue({ title: c.title, task: c.task, lines: c.lines, sceneId: c.id })}>▶ Play dialogue</button>
               </div>
             ))}
             <h3 style={{ marginTop: 14 }}>Situations</h3>
             {SITUATIONS[level].map((s, i) => (
               <div key={i} className="lesson-row">
                 <div><b>{s.title}</b><div className="small">Task: {s.task}</div></div>
-                <button className="btn btn-sm" onClick={() => setDialogue({ title: s.title, task: s.task, lines: s.lines })}>▶ Play dialogue</button>
+                <button className="btn btn-sm" onClick={() => setDialogue({ title: s.title, task: s.task, lines: s.lines, sceneId: `situation-${level}-${i + 1}` })}>▶ Play dialogue</button>
               </div>
             ))}
             <p className="small">Open a Real Life lesson below to role-play both situations with Reham.</p>
@@ -405,7 +405,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
           })} />
       )}
       {dialogue && (
-        <DialoguePlayer title={dialogue.title} task={dialogue.task} lines={dialogue.lines} first={firstName(user)} onClose={() => setDialogue(null)} />
+        <DialoguePlayer sceneId={dialogue.sceneId} title={dialogue.title} task={dialogue.task} lines={dialogue.lines} first={firstName(user)} onClose={() => setDialogue(null)} />
       )}
     </div>
   );

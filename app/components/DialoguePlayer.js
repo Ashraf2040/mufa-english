@@ -2,16 +2,22 @@
 import { useState, useEffect, useRef } from 'react';
 import { listEnglishVoices, pickRehamVoice, pickSecondVoice, speakLine, stopSpeak } from '../lib/speech';
 import { displaySpeaker } from '../lib/personalize';
+import dialogueAudio from '../data/dialogueAudio.json';
+import { stopLessonAudio } from '../lib/useLessonAudio';
 
 // Dialogue Player: plays a conversation line by line with TWO voices,
 // like two people talking — Reham's voice for the first speaker, a
 // different English voice (a male voice when the device has one) for
 // the second. The current line is highlighted as it is spoken.
-// Speech only (speechSynthesis) — zero cost, nothing uploaded.
-export default function DialoguePlayer({ title, task, lines, first, onClose }) {
+// Fixed Real Life dialogues use one same-origin recording per scene. Other lesson
+// scenes keep their existing browser speech path.
+export default function DialoguePlayer({ title, task, lines, first, onClose, sceneId }) {
   const safeLines = Array.isArray(lines) ? lines.filter((l) => l && l.text) : [];
   const linesRef = useRef(safeLines);
   linesRef.current = safeLines;
+  const sceneCues = dialogueAudio[sceneId];
+  const recorded = !!safeLines.length && sceneCues?.length === safeLines.length;
+  const audio = useRef(null);
   const [voices, setVoices] = useState(null); // { a, b, twoVoices } once loaded
   const [audioErr, setAudioErr] = useState('');
   const [idx, setIdx] = useState(-1);
@@ -72,11 +78,40 @@ export default function DialoguePlayer({ title, task, lines, first, onClose }) {
     }
   }
 
-  function playFrom(i) {
+  function useRecordedTime() {
+    if (!recorded || !playingRef.current || !audio.current) return;
+    let i = sceneCues.findIndex(t => t > audio.current.currentTime) - 1;
+    if (i === -2) i = sceneCues.length - 1;
+    i = Math.max(0, i);
+    if (i !== idxRef.current) { idxRef.current = i; setIdx(i); }
+  }
+  function playRecording(i, resume = false) {
+    const player = audio.current;
+    if (!player) return;
+    stopLessonAudio(); stopSpeak();
+    const token = ++runRef.current;
+    setAudioErr(''); setFinished(false);
+    idxRef.current = i; setIdx(i);
+    playingRef.current = true; setPlaying(true);
+    const fail = () => {
+      if (token !== runRef.current || !playingRef.current) return;
+      pause();
+      setAudioErr('Audio could not play. Check your connection, then tap Play again.');
+    };
+    player.onerror = fail;
+    try {
+      // Media start runs directly in the tap; seeking to a line works on the
+      // same native element, without starting a new audio source for every line.
+      if (!resume) player.currentTime = sceneCues[i];
+      Promise.resolve(player.play()).catch(fail);
+    } catch { fail(); }
+  }
+  function playFrom(i, resume = false) {
     if (!linesRef.current.length) return;
+    if (recorded) { playRecording(i, resume); return; }
     if (!voicesRef.current) { setAudioErr('Audio is still loading — tap Play again in a moment.'); return; }
     if (!voicesRef.current.a) { setAudioErr(NO_VOICE_MSG); return; }
-    stopSpeak();
+    stopLessonAudio(); stopSpeak(); setAudioErr('');
     const token = ++runRef.current;
     playingRef.current = true;
     setPlaying(true);
@@ -88,20 +123,20 @@ export default function DialoguePlayer({ title, task, lines, first, onClose }) {
   function pause() {
     runRef.current += 1;
     playingRef.current = false;
+    if (audio.current) { audio.current.onerror = null; audio.current.pause(); }
     stopSpeak();
     setPlaying(false);
   }
   function restart() { playFrom(0); }
   function replayLine() { if (idxRef.current >= 0) playFrom(idxRef.current); }
   function close() {
-    runRef.current += 1;
-    playingRef.current = false;
-    stopSpeak();
+    pause();
     onClose();
   }
 
   // Load voices once. Nothing plays until they are ready.
   useEffect(() => {
+    if (recorded) return;
     let live = true;
     listEnglishVoices().then((vs) => {
       if (!live) return;
@@ -114,16 +149,18 @@ export default function DialoguePlayer({ title, task, lines, first, onClose }) {
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [recorded]);
 
   // Stop everything on unmount, and pause when the tab is hidden.
   useEffect(() => {
+    const player = audio.current;
     const onHide = () => { if (document.hidden && playingRef.current) pause(); };
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);
       runRef.current += 1;
       playingRef.current = false;
+      if (player) { player.onerror = null; player.pause(); }
       stopSpeak();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,6 +180,13 @@ export default function DialoguePlayer({ title, task, lines, first, onClose }) {
           </div>
           <button className="btn ghost btn-sm" onClick={close} aria-label="Close dialogue player" style={{ minHeight: 44, minWidth: 44 }}>✕</button>
         </div>
+        {recorded && <>
+          <audio ref={audio} src={`/dialogue-audio/${sceneId}.mp3`} preload="none" onTimeUpdate={useRecordedTime} onEnded={() => {
+            if (!playingRef.current) return;
+            playingRef.current = false; setPlaying(false); setFinished(true);
+          }} />
+          <p className="small">Two recorded synthetic English voices.</p>
+        </>}
         {audioErr && <div className="error" role="alert">🔇 {audioErr}</div>}
         {voices && (
           <p className="small" style={{ marginTop: 8 }}>
@@ -172,9 +216,9 @@ export default function DialoguePlayer({ title, task, lines, first, onClose }) {
         <div className="dlg-controls">
           {playing
             ? <button className="btn" onClick={pause}>⏸ Pause</button>
-            : <button className="btn" onClick={() => playFrom(idx >= 0 && !finished ? idx : 0)} disabled={!voices?.a}>▶ {idx >= 0 && !finished ? 'Resume' : finished ? 'Play again' : 'Play'}</button>}
-          <button className="btn soft" onClick={restart} disabled={!voices?.a}>↺ Restart</button>
-          <button className="btn soft" onClick={replayLine} disabled={!voices?.a || idx < 0}>🔁 Replay line</button>
+            : <button className="btn" onClick={() => playFrom(idx >= 0 && !finished ? idx : 0, idx >= 0 && !finished)} disabled={!recorded && !voices?.a}>▶ {idx >= 0 && !finished ? 'Resume' : finished ? 'Play again' : 'Play'}</button>}
+          <button className="btn soft" onClick={restart} disabled={!recorded && !voices?.a}>↺ Restart</button>
+          <button className="btn soft" onClick={replayLine} disabled={(!recorded && !voices?.a) || idx < 0}>🔁 Replay line</button>
           <button className="btn ghost" onClick={close}>✕ Close</button>
         </div>
         <p className="small">Tap any line to hear the dialogue from there. {finished ? 'Well done — now try acting it out yourself!' : 'Listen first, then act it out yourself.'}</p>
