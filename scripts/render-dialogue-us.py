@@ -1,6 +1,7 @@
 """Offline MP3 generation of the American dialogue voices: Python 3, Piper
 TTS 1.9.1, FFmpeg and Node 22.15+. Same pacing and publishing rules as the
-British renderer (render-dialogue-vctk.py), with the LibriTTS-R US model.
+British renderer (render-dialogue-vctk.py), with the LibriTTS US model
+(trained from scratch on LibriTTS, CC BY 4.0).
 Run: python3 scripts/render-dialogue-us.py /path/to/en_US-libritts_r-medium.onnx /path/to/staging --limit 20
 Rerun with the same staging path to resume; publish files only after its full manifest exists.
 """
@@ -22,11 +23,11 @@ parser.add_argument('--limit', type=int, default=0)
 parser.add_argument('--only', default='', help='comma-separated scene ids to render (testing)')
 args = parser.parse_args()
 config = pathlib.Path(str(args.model) + '.json')
-pins = ('10bb85e071d616fcf4071f369f1799d0491492ab3c5d552ec19fb548fac13195',
-        'b471dc60d2d8335e819c393d196d6fbf792817f40051257b269878505bc9afb3')
+pins = ('9127a559e11603f10b366d1a20ac7426826081dbc521de4c2420c57728d73f0f',
+        '2efdc6d7f954588b8180132cbd9b8001933fdd00932c92bc92fd0d2028a9eb3d')
 for path, digest in zip((args.model, config), pins):
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-        raise SystemExit('Unexpected model/config hash, do not substitute other LibriTTS-R weights')
+        raise SystemExit('Unexpected model/config hash, do not substitute other LibriTTS weights')
 if version('piper-tts') != '1.9.1':
     raise SystemExit('Expected Piper TTS 1.9.1')
 root = pathlib.Path(__file__).resolve().parent
@@ -71,8 +72,8 @@ with tempfile.TemporaryDirectory() as folder:
             w.writeframes(bytes(2*n))
             for idx, line in enumerate(lines):
                 assert line['text'].strip()
-                speaker = ['920', '2971', '4681', '2060'][roles.index(line['who']) % 4]
-                cfg = SynthesisConfig(speaker_id=sp[speaker], length_scale=1.35, noise_scale=.18, noise_w_scale=.23)
+                speaker = ['p7398', 'p5746', 'p2162', 'p1195'][roles.index(line['who']) % 4]
+                cfg = SynthesisConfig(speaker_id=sp[speaker], length_scale=1.75, noise_scale=.18, noise_w_scale=.23)
                 chunks = list(voice.synthesize(line['text'], cfg))
                 assert chunks and all(c.sample_rate == r and c.sample_channels == 1 for c in chunks)
                 pcm = bytes(2*round(.35*r)).join(c.audio_int16_bytes for c in chunks)
