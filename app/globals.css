@@ -331,3 +331,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .bottomnav button { flex: 1 1 auto; min-width: 0; font-size: 9.5px; padding-left: 0; padding-right: 0; white-space: nowrap; }
 @media (max-width: 380px) { .bottomnav button { font-size: 9px; } .bottomnav button .ico { font-size: 18px; } }
 .bottomnav button .ico { font-size: 18px; }
+
+/* IELTS is an extra home entry, not a level or a bottom-nav item. */
+.level-card.ielts-level-card { display:grid; align-content:center; gap:5px; background:var(--card); color:var(--ink); }
+.ielts-level-card > span:last-child { font-weight:800; font-size:13px; }

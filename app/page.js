@@ -26,6 +26,7 @@ import dialogueAudioUs from './data/dialogueAudioUs.json';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
 import PlacementTest from './components/PlacementTest';
+import IeltsTab from './components/ielts/IeltsTab';
 
 function levelCompletion(progress, lv) {
   const total = LESSONS.filter((l) => l.level === lv).length || 12;
@@ -528,6 +529,11 @@ function HomeTab({ user, progress, goTab, lite3D, accent }) {
               </button>
             );
           })}
+          <button className="level-card ielts-level-card" aria-label="Open IELTS Preparation →" onClick={() => goTab('ielts')}>
+            <span className="lname">IELTS Preparation</span>
+            <div className="small">Four skills + Academic mock</div>
+            <span aria-hidden="true">Open →</span>
+          </button>
         </div>
       </div>
       <div className="card" style={{ borderColor: '#f59e0b' }}>
@@ -1514,6 +1520,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
   const [tab, setTab] = useState('home');
+  const ieltsActive = useRef(false);
+  const canLeave = () => !ieltsActive.current || window.confirm('Leave this IELTS practice? Answers and recordings from this attempt will be lost.');
   const [progress, setProgress] = useState(null);
   const [groups, setGroups] = useState([]);
   const [report, setReport] = useState(null);
@@ -1654,15 +1662,16 @@ export default function Home() {
         {tab === 'grammar' && <GrammarTab user={user} progress={progress} refresh={refresh} />}
         {tab === 'phonics' && <PhonicsTab user={user} progress={progress} refresh={refresh} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
+        {tab === 'ielts' && <IeltsTab activeRef={ieltsActive} onReport={setReport} onHome={() => setTab('home')} />}
       </div>
       <nav className="bottomnav">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => { stopSpeak(); setTab(t.id); }}>
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => { if (!canLeave()) return; stopSpeak(); setTab(t.id); }}>
             <span className="ico">{t.ico}</span>{t.label}
           </button>
         ))}
       </nav>
-      {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} onClose={() => setReport(null)} />}
+      {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} footer={report.footer} onClose={() => setReport(null)} />}
     </div>
   );
 }
