@@ -19,7 +19,7 @@ function fmt(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export default function FaceCall({ speaking, lite = false, children }) {
+export default function FaceCall({ speaking, listening, lite = false, children }) {
   const [camOn, setCamOn] = useState(false);
   const [camErr, setCamErr] = useState('');
   const [elapsed, setElapsed] = useState(0);
@@ -99,7 +99,7 @@ export default function FaceCall({ speaking, lite = false, children }) {
         <div className="fc-nametag"><img src="/avatars/brand128.png" alt="" />Reham — your coach</div>
         <div className="fc-timer"><span className="rec">●</span>{fmt(elapsed)}</div>
         <div className={`fc-waves ${speaking ? 'on' : ''}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
-        <div className="fc-status">{speaking ? 'Reham is speaking…' : 'Reham is listening…'}</div>
+        <div className="fc-status">{speaking ? 'Reham is speaking…' : listening ? 'Your turn: listening now.' : 'Tap SPEAK when you are ready.'}</div>
         {camOn && (
           <div className="fc-selfview">
             <video ref={videoRef} muted playsInline autoPlay />

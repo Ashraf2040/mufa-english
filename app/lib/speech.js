@@ -6,6 +6,7 @@ const PREFER_FEMALE = /samantha|karen|moira|tessa|serena|zira|aria|jenny|google 
 // <video>; the room/call components mount it into her avatar while a clip
 // plays. Any problem falls back to the recording, then the browser voice.
 let clipMan = null, clipTried = false, vid = null;
+let speechRun = 0;
 export function getClipVideo() {
   if (typeof document === 'undefined') return null;
   if (!vid) {
@@ -33,24 +34,28 @@ function clipFor(text) {
   return null;
 }
 function stopClip() { if (vid) { vid.onended = null; vid.onerror = null; try { vid.pause(); } catch (e) {} } }
-function playClip(file, text, onEnd) {
+function playClip(file, text, onEnd, run) {
   try {
     const v = getClipVideo();
     if (!v) return false;
     v.muted = false; v.volume = 1;
-    v.onended = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
-    v.onerror = () => { miaSpeakingEvent(false); playRec(text, onEnd); };
+    v.onended = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(); } };
+    const fallback = () => {
+      if (run !== speechRun || v.onerror !== fallback) return;
+      stopClip(); miaSpeakingEvent(false); playRec(text, onEnd, run);
+    };
+    v.onerror = fallback;
     v.src = '/clips/' + file;
     miaSpeakingEvent(true, text, 0, true);
     const pr = v.play();
-    if (pr && pr.catch) pr.catch(() => { stopClip(); miaSpeakingEvent(false); playRec(text, onEnd); });
+    if (pr && pr.catch) pr.catch(fallback);
     return true;
   } catch (e) { return false; }
 }
-function playRec(text, onEnd) {
+function playRec(text, onEnd, run) {
   const f = recFor(text);
-  if (f && playRecording(f, text, onEnd)) return true;
-  return speakSynth(text, onEnd);
+  if (f && playRecording(f, text, onEnd, run)) return true;
+  return speakSynth(text, onEnd, run);
 }
 let spokeOnce = false;
 // Natural neural-voice recordings (public/voice, Aria, made once offline)
@@ -75,15 +80,20 @@ function recFor(text) {
   for (const [re, f] of manifest.pats) if (re.test(t)) return f;
   return null;
 }
-function playRecording(file, text, onEnd) {
+function playRecording(file, text, onEnd, run) {
   try {
     if (!rec) rec = new Audio();
-    rec.onended = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
-    rec.onerror = () => { miaSpeakingEvent(false); speakSynth(text, onEnd); };
+    rec.onended = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(); } };
+    const fallback = () => {
+      if (run !== speechRun || rec.onerror !== fallback) return;
+      rec.onended = rec.onerror = null; rec.pause();
+      miaSpeakingEvent(false); speakSynth(text, onEnd, run);
+    };
+    rec.onerror = fallback;
     rec.src = '/voice/' + file;
     const pr = rec.play();
     miaSpeakingEvent(true, text);
-    if (pr && pr.catch) pr.catch(() => { miaSpeakingEvent(false); speakSynth(text, onEnd); });
+    if (pr && pr.catch) pr.catch(fallback);
     return true;
   } catch (e) { return false; }
 }
@@ -172,20 +182,26 @@ export function unlockSpeech() {
 // Reham's chat replies: spoken unless muted (also drives the speaking animation).
 export function sayReham(text) { if (isMuted()) return false; return speak(text); }
 export function speak(text, onEnd) {
+  stopSpeak();
+  const run = speechRun;
+  let finished = false;
+  const finish = () => {
+    if (run !== speechRun || finished) return;
+    finished = true; onEnd?.();
+  };
   loadManifest(); loadClips();
-  stopClip();
-  if (typeof window !== 'undefined') { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } }
   const cf = clipFor(text);
-  if (cf && playClip(cf, text, onEnd)) return true;
-  return playRec(text, onEnd);
+  if (cf && playClip(cf, text, finish, run)) return true;
+  return playRec(text, finish, run);
 }
-function speakSynth(text, onEnd) {
+function speakSynth(text, onEnd, run) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     ttsError('Audio is not supported in this browser, so I cannot read aloud.');
     if (onEnd) setTimeout(onEnd, 0);
     return false;
   }
   const doSpeak = () => {
+    if (run !== speechRun) return false;
     const voice = pickEnglishVoice();
     if (!voice) {
       ttsError('No English voice was found on this device, so audio cannot play. Try another browser (Chrome works best) or check your device language settings.');
@@ -199,10 +215,9 @@ function speakSynth(text, onEnd) {
     u.rate = spokeOnce ? VOICE.rate : VOICE.firstRate;
     u.pitch = VOICE.pitch;
     spokeOnce = true;
-    u.onend = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
-    u.onerror = () => { miaSpeakingEvent(false); if (onEnd) onEnd(); };
-    u.onboundary = (e) => { if (typeof e.charIndex === 'number') miaSpeakingEvent(true, text, e.charIndex); };
-    window.speechSynthesis.cancel();
+    u.onend = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(); } };
+    u.onerror = u.onend;
+    u.onboundary = (e) => { if (run === speechRun && typeof e.charIndex === 'number') miaSpeakingEvent(true, text, e.charIndex); };
     window.speechSynthesis.speak(u);
     miaSpeakingEvent(true, text);
     return true;
@@ -219,16 +234,29 @@ function speakSynth(text, onEnd) {
   cachedVoices = window.speechSynthesis.getVoices();
   return doSpeak();
 }
-export function stopSpeak() { stopClip(); if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch (e) {} } if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); miaSpeakingEvent(false); }
+export function stopSpeak() {
+  speechRun++; stopClip();
+  if (rec) { rec.onended = null; rec.onerror = null; try { rec.pause(); } catch {} }
+  try { if (typeof window !== 'undefined') window.speechSynthesis?.cancel(); } catch {}
+  miaSpeakingEvent(false);
+}
+export function speechInputMessage(code) {
+  if (code === 'not-allowed') return 'The browser blocked microphone access. Check this site’s microphone permission, then retry or type your answer.';
+  if (code === 'service-not-allowed' || code === 'network') return 'The browser’s speech recognition service is unavailable. Check the connection or type your answer.';
+  if (code === 'audio-capture') return 'Speech recognition could not get audio from the microphone. Check the microphone and try again, or type your answer.';
+  return 'No answer came through. Try again, or type your answer.';
+}
 export function getRecognizer() {
   if (typeof window === 'undefined') return null;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
-  const r = new SR();
-  r.lang = 'en-US';
-  r.interimResults = false;
-  r.maxAlternatives = 1;
-  return r;
+  try {
+    const r = new SR();
+    r.lang = 'en-US';
+    r.interimResults = false;
+    r.maxAlternatives = 1;
+    return r;
+  } catch { return null; }
 }
 // Hands-free interview: is continuous speech recognition available?
 // Chrome on Android/desktop: yes. iPhone Safari: usually no — the

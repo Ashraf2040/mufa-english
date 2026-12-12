@@ -7,7 +7,7 @@ import { assessInterviewAnswer } from '../lib/assess';
 import { firstName } from '../lib/personalize';
 import { api } from '../lib/api';
 import { humanError } from '../lib/human-error';
-import { speak, stopSpeak, getRecognizer, srSupported } from '../lib/speech';
+import { speak, stopSpeak, getRecognizer, srSupported, speechInputMessage } from '../lib/speech';
 import { InterviewScene } from './Avatar';
 import OverheadRoom from './OverheadRoom';
 import PhotoPicker from './PhotoPicker';
@@ -25,6 +25,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   const [difficulty, setDifficulty] = useState('standard');
   const [subject, setSubject] = useState('');
   const [started, setStarted] = useState(false);
+  const mountedRef = useRef(false);
   const [stage, setStage] = useState('questions'); // 'welcome' | 'questions' | 'closing'
   const [qi, setQi] = useState(0);
   const [answer, setAnswer] = useState('');
@@ -57,6 +58,10 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   const recRef = useRef(null);
   const stoppingRef = useRef(false);
   const finalRef = useRef('');
+  const interimRef = useRef('');
+  const speechTimerRef = useRef(null);
+  const restartTimerRef = useRef(null);
+  const recorderPermissionRun = useRef(0);
   const lastSpeechRef = useRef(0);
   const questionStartRef = useRef(0);
   const promptedRef = useRef(false);
@@ -119,10 +124,13 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
 
   // --- Voice recording (replay in the final report; device only) ---
   async function ensureMicStream() {
-    if (micStreamRef.current) return micStreamRef.current;
+    if (micStreamRef.current?.getAudioTracks().some(t => t.readyState === 'live')) return micStreamRef.current;
+    const run = ++recorderPermissionRun.current;
     try {
-      micStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) { micStreamRef.current = null; }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (run !== recorderPermissionRun.current) { stream.getTracks().forEach(t => t.stop()); return null; }
+      micStreamRef.current = stream;
+    } catch { if (run === recorderPermissionRun.current) micStreamRef.current = null; }
     return micStreamRef.current;
   }
   function startRecording() {
@@ -131,12 +139,14 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       if (!stream || typeof MediaRecorder === 'undefined') return;
       const rec = new MediaRecorder(stream);
       const chunks = [];
+      const question = qiRef.current;
       rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
       rec.onstop = () => {
-        if (!chunks.length) return;
+        if (!mountedRef.current || !chunks.length) return;
         const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-        audioRef.current[qiRef.current] = url;
-        setAudioUrls((m) => ({ ...m, [qiRef.current]: url }));
+        if (audioRef.current[question]) URL.revokeObjectURL(audioRef.current[question]);
+        audioRef.current[question] = url;
+        setAudioUrls((m) => ({ ...m, [question]: url }));
       };
       recorderRef.current = rec;
       rec.start();
@@ -147,19 +157,36 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     recorderRef.current = null;
   }
   function releaseMic() {
+    recorderPermissionRun.current++;
     try { micStreamRef.current && micStreamRef.current.getTracks().forEach((t) => t.stop()); } catch (e) {}
     micStreamRef.current = null;
   }
 
   function record() {
+    if (recRef.current) return;
     const r = getRecognizer();
-    if (!r) { setAnswer('Voice recognition is not available — please type your answer.'); return; }
-    ensureMicStream().then(() => startRecording());
+    if (!r) { setIvErr('Voice recognition is unavailable here. Type your answer instead.'); return; }
+    stopSpeak(); setIvErr('');
+    recRef.current = r;
     setListening(true);
-    r.onresult = (e) => { setAnswer(e.results[0][0].transcript); setAnswerVia('voice'); setListening(false); stopRecording(); };
-    r.onerror = () => { setListening(false); stopRecording(); };
-    r.onend = () => { setListening(false); stopRecording(); };
-    r.start();
+    const finish = (message) => {
+      if (recRef.current !== r) return;
+      stopListening(); setListening(false); stopRecording(); releaseMic();
+      if (message) setIvErr(message);
+    };
+    r.onstart = () => {
+      // Start the optional local replay only after the recognizer opens.
+      ensureMicStream().then(() => { if (recRef.current === r && !recorderRef.current) startRecording(); });
+    };
+    r.onresult = (e) => {
+      const text = e.results[e.resultIndex ?? 0]?.[0]?.transcript?.trim();
+      if (recRef.current !== r || !text) return;
+      setAnswer(text); setAnswerVia('voice'); finish('');
+    };
+    r.onerror = (e) => finish(speechInputMessage(e.error));
+    r.onend = () => finish(speechInputMessage('no-speech'));
+    restartTimerRef.current = setTimeout(() => finish('Voice capture timed out. Try again or type your answer.'), 45000);
+    try { r.start(); } catch { finish('The browser could not start listening. Try again or type your answer.'); }
   }
 
   // Score + save one answer. A follow-up re-score REPLACES the pending
@@ -183,7 +210,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   function submitAnswer() {
     if (!answer.trim()) { setIvErr('Type or say your answer first.'); return; }
     setIvErr('');
-    stopRecording();
+    stopListening(); setListening(false); stopRecording(); releaseMic();
     const a0 = combineRef.current && combineRef.current.qi === qi ? combineRef.current.text + ' ' : '';
     recordAnswer(a0 + answer, answerVia, q, qi);
     // Manual mode: honour the smart follow-up too — show Reham's
@@ -211,14 +238,37 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   // --- Hands-free engine (auto mode only) ---
   function stopListening() {
     stoppingRef.current = true;
+    clearTimeout(restartTimerRef.current);
     if (watchRef.current) { clearInterval(watchRef.current); watchRef.current = null; }
-    try { recRef.current && recRef.current.stop(); } catch (e) {}
+    const r = recRef.current;
+    recRef.current = null;
+    if (r) {
+      r.onstart = r.onresult = r.onerror = r.onend = null;
+      try { r.abort(); } catch {}
+    }
+  }
+  function speakTurn(text, done) {
+    const token = ++askTokenRef.current;
+    clearTimeout(speechTimerRef.current);
+    stopListening(); stopRecording(); releaseMic();
+    const complete = (timedOut = false) => {
+      if (token !== askTokenRef.current) return;
+      ++askTokenRef.current;
+      clearTimeout(speechTimerRef.current);
+      if (timedOut) stopSpeak();
+      done();
+    };
+    // Missing browser/media completion must not leave the room in “speaking”.
+    const words = String(text).trim().split(/\s+/).length;
+    speechTimerRef.current = setTimeout(() => complete(true), Math.max(7000, 3500 + words*750));
+    try { speak(text, () => complete()); } catch { complete(true); }
   }
   function clearAdvanceTimers() {
     if (advanceTimerRef.current) { clearTimeout(advanceTimerRef.current); advanceTimerRef.current = null; }
     if (advanceTickRef.current) { clearInterval(advanceTickRef.current); advanceTickRef.current = null; }
   }
   function stopAll() {
+    ++askTokenRef.current; clearTimeout(speechTimerRef.current);
     clearAdvanceTimers();
     stopListening();
     stopSpeak();
@@ -227,16 +277,20 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   function switchToManual(msg) {
     stopAll();
     setAutoMode(false);
-    setFlow('idle');
-    if (msg) setMicError(msg);
+    setFlow('idle'); setListening(false); releaseMic();
+    const pending = interimRef.current.trim();
+    if (pending) {
+      setAnswer([finalRef.current, pending].filter(Boolean).join(' ').trim());
+      setAnswerVia('typed'); setLiveHeard(''); interimRef.current = '';
+    }
+    setIvErr(msg || (pending ? 'Review the captured text before submitting.' : ''));
   }
   function askQuestion(idx) {
-    const token = ++askTokenRef.current;
     clearAdvanceTimers();
     qiRef.current = idx;
     setQi(idx);
     setAnswer(''); setAnswerVia('typed'); setFeedback(null); setIvErr(''); setFollowUp(null);
-    finalRef.current = ''; setLiveHeard('');
+    finalRef.current = ''; interimRef.current = ''; setLiveHeard('');
     lastSpeechRef.current = 0;
     questionStartRef.current = Date.now();
     promptedRef.current = false;
@@ -244,9 +298,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     const qq = questions[idx];
     if (!qq) return;
     setFlow('carter');
-    stopListening();
-    speak(qq.q, () => {
-      if (askTokenRef.current !== token) return;
+    speakTurn(qq.q, () => {
       if (!autoModeRef.current) return;
       questionStartRef.current = Date.now();
       beginListening();
@@ -255,57 +307,79 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   function beginListening() {
     if (!srSupported() || !autoModeRef.current) { setFlow('idle'); return; }
     stopListening();
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const r = new SR();
-    r.lang = 'en-US';
+    const r = getRecognizer();
+    if (!r) { switchToManual('Voice recognition could not open here. Type your answer instead.'); return; }
     r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 1;
     recRef.current = r;
     stoppingRef.current = false;
-    r.onresult = (e) => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (res.isFinal) finalRef.current += (finalRef.current ? ' ' : '') + res[0].transcript.trim();
-        else interim += res[0].transcript;
+    let finalizedBeforeRestart = finalRef.current;
+    let startedOnce = false;
+    let restarts = 0;
+    const active = () => recRef.current === r && !stoppingRef.current && autoModeRef.current;
+    const recover = (message) => {
+      const text = [finalRef.current, interimRef.current].filter(Boolean).join(' ').trim();
+      if (text) { setAnswer(text); setAnswerVia('typed'); }
+      switchToManual(message + (text ? ' Review the captured text before submitting.' : ''));
+    };
+    const start = () => {
+      if (!active()) return;
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = setTimeout(() => {
+        if (active()) recover('The browser did not open speech recognition. Try manual voice, or type your answer.');
+      }, 8000);
+      try { r.start(); } catch { recover('The browser could not start speech recognition. Try manual voice, or type your answer.'); }
+    };
+    r.onstart = () => {
+      if (!active()) return;
+      clearTimeout(restartTimerRef.current);
+      if (!startedOnce) {
+        questionStartRef.current = Date.now();
+        if (promptedRef.current) questionStartRef.current -= 20000;
+        startedOnce = true;
       }
+      setFlow('listening');
+      if (!recorderRef.current) ensureMicStream().then(() => { if (active() && !recorderRef.current) startRecording(); });
+    };
+    r.onresult = (e) => {
+      if (!active()) return;
+      const finals = [], partial = [];
+      for (const res of Array.from(e.results)) {
+        const text = res?.[0]?.transcript?.trim();
+        if (text) (res.isFinal ? finals : partial).push(text);
+      }
+      finalRef.current = [finalizedBeforeRestart, ...finals].filter(Boolean).join(' ');
+      interimRef.current = partial.join(' ');
+      if (!finalRef.current && !interimRef.current) return;
       lastSpeechRef.current = Date.now();
-      setAnswer(finalRef.current);
-      setAnswerVia('voice');
-      setLiveHeard(interim);
+      setAnswer(finalRef.current); setAnswerVia('voice'); setLiveHeard(interimRef.current);
       if (flowRef.current === 'countdown') setFlow('listening');
     };
-    r.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        switchToManual('Microphone access was blocked, so hands-free voice is off — answer by typing instead (manual mode). Tap “Allow” for the microphone and reload to try hands-free again.');
-      }
-    };
+    r.onerror = (e) => { if (active() && e.error !== 'no-speech') recover(speechInputMessage(e.error)); };
     r.onend = () => {
-      if (stoppingRef.current || !autoModeRef.current) return;
-      if (flowRef.current !== 'listening' && flowRef.current !== 'countdown') return;
-      setTimeout(() => {
-        if (stoppingRef.current || !autoModeRef.current) return;
-        if (flowRef.current !== 'listening' && flowRef.current !== 'countdown') return;
-        try { recRef.current && recRef.current.start(); } catch (e) {}
-      }, 300);
+      if (!active()) return;
+      clearTimeout(restartTimerRef.current);
+      if (interimRef.current) { recover('Speech recognition stopped before confirming the last words.'); return; }
+      if (++restarts > 3) { recover('Speech recognition keeps stopping. Try manual voice, or type your answer.'); return; }
+      finalizedBeforeRestart = finalRef.current;
+      restartTimerRef.current = setTimeout(start, 300);
     };
-    try {
-      r.start();
-      setFlow('listening');
-      startRecording();
-    } catch (e) {
-      switchToManual('Voice recognition could not start in this browser — answer by typing instead (manual mode).');
-      return;
-    }
-    if (watchRef.current) clearInterval(watchRef.current);
-    watchRef.current = setInterval(tickWatcher, 500);
+    setFlow('opening');
+    start();
+    if (active()) watchRef.current = setInterval(tickWatcher, 500);
   }
   function tickWatcher() {
     const f = flowRef.current;
     if (f !== 'listening' && f !== 'countdown') return;
     const now = Date.now();
     const heard = finalRef.current.trim();
+    if (interimRef.current && now - lastSpeechRef.current >= 5000) {
+      setAnswer([heard, interimRef.current].filter(Boolean).join(' ')); setAnswerVia('typed');
+      switchToManual('Speech recognition did not confirm the last words. Review the captured text before submitting.');
+      return;
+    }
+    if (interimRef.current) return;
     if (heard) {
       const silentFor = (now - lastSpeechRef.current) / 1000;
       setSilenceLeft(Math.max(0, Math.ceil(5 - silentFor)));
@@ -318,30 +392,29 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     if (!promptedRef.current && waited >= 20) {
       promptedRef.current = true;
       setFlow('prompting');
-      stopListening();
-      speak('Take your time — would you like to answer, or shall I move on?', () => {
+      speakTurn('Take your time — would you like to answer, or shall I move on?', () => {
         if (flowRef.current !== 'prompting') return;
         questionStartRef.current = Date.now() - 20000;
         beginListening();
       });
       return;
     }
-    if (promptedRef.current && waited >= 30) submitAuto();
+    if (promptedRef.current && waited >= 30) switchToManual('No spoken answer was confirmed. Try the microphone again or type your answer.');
   }
   function submitAuto() {
     if (flowRef.current === 'feedback' || flowRef.current === 'done') return;
     stopListening();
     stopSpeak();
-    stopRecording();
+    stopRecording(); releaseMic();
     const text = finalRef.current.trim();
     setAnswer(text);
     setAnswerVia('voice');
-    finalRef.current = '';
+    finalRef.current = ''; interimRef.current = ''; setLiveHeard('');
 
     // Welcome stage: short unscored exchange, then the real questions.
     if (stageRef.current === 'welcome') {
       setFlow('carter');
-      speak('Lovely. Let us begin.', () => {
+      speakTurn('Lovely. Let us begin.', () => {
         if (!autoModeRef.current) return;
         setStageBoth('questions');
         askQuestion(0);
@@ -360,11 +433,11 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       setFollowUp({ text: fu });
       setFeedback(null);
       setFlow('carter');
-      speak(fu, () => {
+      speakTurn(fu, () => {
         if (!autoModeRef.current) return;
         finalRef.current = '';
         questionStartRef.current = Date.now();
-        promptedRef.current = true; // no second "shall I move on" prompt
+        promptedRef.current = false;
         beginListening();
       });
       return;
@@ -385,11 +458,11 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     // Closing stage: Reham wraps up like a real interview.
     setStageBoth('closing');
     setFlow('carter');
-    speak(closingLine(ivType, first), () => finishInterview());
+    speakTurn(closingLine(ivType, first), () => finishInterview());
   }
   async function finishInterview() {
     setFlow('done');
-    stopAll();
+    stopAll(); releaseMic();
     try {
       const d = await api('/api/interviews', { method: 'POST', body: JSON.stringify({ subject: title, type: ivType, difficulty, answers: answersRef.current }) });
       setResult(d.interview);
@@ -407,20 +480,15 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     if (flowRef.current === 'feedback' || flowRef.current === 'done') return;
     submitAuto();
   }
-  async function startInterview() {
+  function startInterview() {
     setIvErr(''); setMicError('');
     difficultyRef.current = difficulty;
     startTsRef.current = Date.now();
     followUpUsedRef.current = -1;
     combineRef.current = null;
     audioRef.current = {}; setAudioUrls({});
-    if (autoModeRef.current && srSupported()) {
-      const stream = await ensureMicStream();
-      if (!stream) {
-        setMicError('Microphone access was denied, so hands-free voice is off — you can type your answers instead (manual mode).');
-        setAutoMode(false);
-      }
-    }
+    // Recognition opens its own microphone. Local replay is optional and
+    // does not gate starting the interview.
     setStarted(true);
   }
   // Kick off the flow once the room opens (first start or resume).
@@ -429,7 +497,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     if (stageRef.current === 'welcome') {
       if (autoModeRef.current && srSupported()) {
         setFlow('carter');
-        speak(welcomeLine(ivType, first, title), () => {
+        speakTurn(welcomeLine(ivType, first, title), () => {
           if (!autoModeRef.current) return;
           finalRef.current = '';
           questionStartRef.current = Date.now();
@@ -442,7 +510,13 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started]);
   // Never leave the mic, recorder or Reham's voice running after leaving the tab.
-  useEffect(() => () => { stopAll(); releaseMic(); Object.values(audioRef.current).forEach((u) => URL.revokeObjectURL(u)); }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false; stopAll(); releaseMic();
+      Object.values(audioRef.current).forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
   // Manual-mode welcome continue.
   function manualBegin() {
     setStageBoth('questions');
@@ -572,6 +646,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         {autoMode ? (
           <div className="notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>
             {flow === 'carter' && <>🗣️ <b>Reham is speaking…</b></>}
+            {flow === 'opening' && <>🎙️ <b>Opening the microphone…</b></>}
             {flow === 'listening' && <>🎙️ <b>Listening…</b> say hello and a sentence about your day.</>}
             {flow === 'countdown' && <>⏳ Moving on in {silenceLeft}s…</>}
           </div>
@@ -629,6 +704,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <div>
           <div className="notice" role="status" aria-live="polite" style={{ marginTop: 8 }}>
             {flow === 'carter' && <>🗣️ <b>Reham is speaking…</b> listen carefully.</>}
+            {flow === 'opening' && <>🎙️ <b>Opening the microphone…</b></>}
             {flow === 'listening' && answer.trim() === '' && <>🎙️ <b>Listening…</b> just talk — answer in your own words. If you say nothing for {noSpeechLeft}s, Reham will gently prompt you.</>}
             {flow === 'listening' && answer.trim() !== '' && <>🎙️ <b>Listening…</b> keep talking, or pause and she will move on.</>}
             {flow === 'countdown' && <>⏳ <b>You paused — moving on in {silenceLeft}s…</b> keep talking if you want to add more.</>}
@@ -661,9 +737,9 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn coral" onClick={record}>{listening ? '● Listening…' : '🎤 Answer by voice'}</button>
+          <button className="btn coral" disabled={listening} onClick={record}>{listening ? '● Listening…' : '🎤 Answer by voice'}</button>
           <button className="btn" disabled={!!feedback} onClick={submitAnswer}>Get live feedback</button>
-          {srSupported() && <button className="btn ghost" onClick={() => { setAutoMode(true); if (followUp) { const fu = followUp.text; setFlow('carter'); speak(fu, () => { if (autoModeRef.current) beginListening(); }); } else askQuestion(qi); }}>🎙️ Turn hands-free on</button>}
+          {srSupported() && <button className="btn ghost" onClick={() => { setAutoMode(true); if (followUp) { const fu = followUp.text; setFlow('carter'); speakTurn(fu, () => { if (autoModeRef.current) beginListening(); }); } else askQuestion(qi); }}>🎙️ Turn hands-free on</button>}
         </div>
       )}
       {ivErr && <div className="error">{ivErr}</div>}
