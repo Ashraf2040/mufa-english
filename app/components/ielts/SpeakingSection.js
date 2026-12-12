@@ -38,27 +38,28 @@ export default function SpeakingSection({mode,onComplete,onExit}) {
         if(session.current!==item) return;
         dispose(); setPhase('idle');
         if(!chunks.length){setError('No recording was captured. Try again or answer aloud without recording.'); return;}
-        const url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType})); resources.current.push(url);
-        setResults(prev=>({...prev,[prompt.id]:url}));
+        const blob=new Blob(chunks,{type:rec.mimeType});
+        const url=URL.createObjectURL(blob); resources.current.push(url);
+        setResults(prev=>({...prev,[prompt.id]:{url,blob}}));
       };
       rec.onerror=()=>{dispose();setPhase('idle');setError('The microphone stopped. Try again or answer aloud without recording.');};
       rec.start();setPhase('record');
     } catch {if(session.current===item){dispose(); setPhase('idle');setError('Microphone unavailable. Check permission or answer aloud without recording.');}}
   }
   function stop(){const rec=session.current?.rec;if(rec?.state==='recording'){setPhase('stopping');rec.stop();}}
-  function next(){dispose();setPhase('idle');setError('');window.scrollTo(0,0); if(i+1<prompts.length)setI(i+1);else if(mock) onComplete(Object.keys(results).length);else setReview(true);}
-  if(review) return <div className="card"><h2>Speaking practice review</h2><p>Listen to your answer and check: did you extend it with reasons or examples? Were your words and sentences clear? Listen for pauses, stress and intelligibility. MUFA does not grade these criteria.</p>{prompts.filter(q=>results[q.id]).map(q=><div key={q.id}><p>{q.q}</p><audio controls src={results[q.id]} /></div>)}<button className="btn block" onClick={onExit}>Back to IELTS Preparation</button></div>;
+  function next(){dispose();setPhase('idle');setError('');window.scrollTo(0,0); if(i+1<prompts.length)setI(i+1);else if(mock) onComplete(prompts.flatMap(q=>results[q.id]?[{label:q.q,blob:results[q.id].blob}]:[]));else setReview(true);}
+  if(review) return <div className="card"><h2>Speaking practice review</h2><p>Listen to your answer and check: did you extend it with reasons or examples? Were your words and sentences clear? Listen for pauses, stress and intelligibility. MUFA does not grade these criteria.</p>{prompts.filter(q=>results[q.id]).map(q=><div key={q.id}><p>{q.q}</p><audio controls src={results[q.id].url} /></div>)}<button className="btn block" onClick={onExit}>Back to IELTS Preparation</button></div>;
   const busy=['opening','record','stopping'].includes(phase);
   return <div className="card">
     <h3>Speaking: Part {prompt.part} of 3</h3><div className="small">Prompt {i+1} of {prompts.length}</div>
     <p><strong>{prompt.q}</strong></p>{prompt.points && <ul>{prompt.points.map(p=><li key={p}>{p}</li>)}</ul>}
-    <p className="muted">Speak out loud. Recording is optional for playback on this screen; it is never uploaded or saved. MUFA does not grade pronunciation or speaking fluency.</p>
+    <p className="muted">Speak out loud. Recording is optional for playback on this screen; it is never uploaded or saved, and is available to a reviewer on this device until you leave. MUFA does not grade pronunciation or speaking fluency.</p>
     {prompt.points && <button className="btn ghost btn-sm" disabled={phase!=='idle'} onClick={()=>setPhase('prep')}>Start 1-minute preparation</button>}
     {phase==='prep' && <Countdown seconds={60} active onEnd={()=>setPhase('idle')} />}
     {phase==='record' && <><Countdown seconds={prompt.points?120:90} active onEnd={stop}/><button className="btn btn-sm" onClick={stop}>Stop recording</button></>}
     {phase==='idle' && <button className="btn btn-sm" onClick={record}>Record my answer</button>}
     {phase==='opening' && <button className="btn ghost btn-sm" onClick={()=>{dispose();setPhase('idle');}}>Cancel microphone request</button>}
-    {results[prompt.id] && !busy && <p><audio controls aria-label="Play back your answer" src={results[prompt.id]} style={{maxWidth:'100%'}} /></p>}
+    {results[prompt.id] && !busy && <p><audio controls aria-label="Play back your answer" src={results[prompt.id].url} style={{maxWidth:'100%'}} /></p>}
     {error && <p className="error" role="alert">{error}</p>}
     <button className="btn block" disabled={busy || phase==='prep'} onClick={next}>{i+1<prompts.length?'Next prompt':'Finish Speaking'}</button>
   </div>;

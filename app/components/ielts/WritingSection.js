@@ -80,7 +80,7 @@ export default function WritingSection({mode,onComplete,onExit}) {
   const [feedback,setFeedback]=useState(false);
   const task=IELTS_WRITING[step];
   const reviews=()=>Object.fromEntries((mock?Object.keys(drafts):[step]).map(key=>[key,writingReview(drafts[key],IELTS_WRITING[key],key)]));
-  const finish=()=>mock?onComplete(reviews()):setFeedback(true);
+  const finish=()=>mock?onComplete({reviews:reviews(),drafts}):setFeedback(true);
   if(feedback) return <><WritingFeedback reviews={reviews()} /><button className="btn ghost" onClick={()=>setFeedback(false)}>Edit my answer</button> <button className="btn" onClick={onExit}>Back to IELTS Preparation</button></>;
   return <>
     <div className="card"><h3>Writing</h3><p className="muted">{mock ? '60 minutes for both tasks. Aim for about 20 minutes on Task 1 and 40 on Task 2. Task 2 carries more weight in the real test.' : 'Work through either task at your own pace. These prompts also appear in the mock.'}</p>

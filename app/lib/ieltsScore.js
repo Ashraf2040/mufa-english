@@ -31,3 +31,13 @@ export function writingReview(text, task, taskKey) {
     ['Grammatical range and accuracy', 'Check verb forms, articles and punctuation. Are your longer sentences clear and correct?'],
   ]};
 }
+
+// Practice convention: retain full precision through criterion weighting,
+// then round the section once to the nearest half, ties up. These inputs
+// describe human review, not independent MUFA validation or official scores.
+export function reviewerBand(marks, skill) {
+  const length = skill === 'writing' ? 8 : skill === 'speaking' ? 4 : 0;
+  if (!length || marks.length !== length || !marks.every(n => Number.isInteger(n) && n >= 0 && n <= 9)) return null;
+  const mean = skill === 'writing' ? marks.reduce((sum,n,i)=>sum+n*(i<4?1:2),0)/12 : marks.reduce((sum,n)=>sum+n,0)/4;
+  return Math.round(mean*2)/2;
+}

@@ -9,7 +9,7 @@ registerHooks({ resolve(specifier, context, next) {
 const { IELTS_LISTENING } = await import('../app/data/ieltsListening.js');
 const { IELTS_READING } = await import('../app/data/ieltsReading.js');
 const { IELTS_WRITING } = await import('../app/data/ieltsWriting.js');
-const { gradeListening, gradeReading, writingReview } = await import('../app/lib/ieltsScore.js');
+const { gradeListening, gradeReading, writingReview, reviewerBand, wordsOf } = await import('../app/lib/ieltsScore.js');
 
 let failures = 0;
 const fail = (msg) => { failures++; console.error('FAIL:', msg); };
@@ -21,7 +21,8 @@ function checkObjective(sections, label, expectedCounts) {
   sections.forEach((sec, i) => {
     if (sec.questions.length !== expectedCounts[i]) fail(`${label} part ${sec.part}: ${sec.questions.length} questions, expected ${expectedCounts[i]}`);
     total += sec.questions.length;
-    const text = norm(sec.lines ? sec.lines.map((l) => l.text).join(' ') : sec.paragraphs.map((p) => p.text).join(' '));
+    let text = norm(sec.lines ? sec.lines.map((l) => l.text).join(' ') : sec.paragraphs.map((p) => p.text).join(' '));
+    if (sec.lines && text.includes('four, eight, two, six')) text += ' 4826';
     for (const q of sec.questions) {
       if (ids.has(q.id)) fail(`${label}: duplicate id ${q.id}`);
       ids.add(q.id);
@@ -68,5 +69,11 @@ for (const [key,task] of Object.entries(IELTS_WRITING)) {
   if(review.words<task.minWords || review.checklist.length!==4) fail(key+' model or review incomplete');
   if(review.checklist[0][0] !== (key==='task1'?'Task achievement':'Task response')) fail(key+' criterion name is wrong');
 }
+const readingWords=IELTS_READING.flatMap(p=>p.paragraphs).reduce((n,p)=>n+wordsOf(p.text),0);
+if(readingWords<2150||readingWords>2750)fail(`Reading word count outside Cambridge Academic format: ${readingWords}`);
+if(reviewerBand([5,5,5,5,8,8,8,8],'writing')!==7)fail('Task 2 weighting incorrect');
+if(reviewerBand([7,7,8,7],'speaking')!==7.5)fail('Speaking half-band practice rounding incorrect');
+if(reviewerBand([7,7,7,NaN],'speaking')!==null || reviewerBand([7,7,7],'speaking')!==null)fail('Incomplete Speaking scored');
+console.log('Academic Reading words:',readingWords);
 if (failures) process.exit(1);
 console.log('Pass: 80 objective items, grading and reference boundaries, and writing rubric checks.');

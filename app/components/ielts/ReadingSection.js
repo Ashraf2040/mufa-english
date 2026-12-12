@@ -17,6 +17,7 @@ export default function ReadingSection({ mode, passageIndex, onComplete, onExit 
 
   const allAnswered = passages.every((p) => p.questions.every((q) => answers[q.id] !== undefined && answers[q.id] !== ''));
 
+  function switchPassage(i) { setPi(i); window.scrollTo(0, 0); }
   function finish() { onComplete(answersToList(answers)); }
   function checkPractice() { setReview(gradeReading(answersToList(answers))); }
 
@@ -31,7 +32,7 @@ export default function ReadingSection({ mode, passageIndex, onComplete, onExit 
           Exam rules: 60 minutes for all three passages, 40 questions. For gaps, use one word or a number from the passage. There is no extra transfer time in the computer test — answer directly here.
         </div>
       )}
-      <div className="card" style={{ background: 'var(--tint, #f8fafc)', maxHeight: 300, overflowY: 'auto', fontSize: 14.5, lineHeight: 1.65 }}>
+      <div className="card" tabIndex={0} aria-label="Reading passage" style={{ background: 'var(--tint, #f8fafc)', maxHeight: 300, overflowY: 'auto', fontSize: 14.5, lineHeight: 1.65 }}>
         {passage.paragraphs.map((p) => (
           <p key={p.tag} style={{ margin: '0 0 10px' }}><b>{p.tag}.</b> {p.text}</p>
         ))}
@@ -53,9 +54,9 @@ export default function ReadingSection({ mode, passageIndex, onComplete, onExit 
       )}
       {mode === 'mock' && (
         <div style={{ display: 'flex', gap: 8 }}>
-          {pi > 0 && <button className="btn ghost" style={{ flex: 1 }} onClick={() => setPi(pi - 1)}>← Passage {passages[pi - 1].part}</button>}
+          {pi > 0 && <button className="btn ghost" style={{ flex: 1 }} onClick={() => switchPassage(pi - 1)}>← Passage {passages[pi - 1].part}</button>}
           {pi + 1 < passages.length
-            ? <button className="btn" style={{ flex: 1 }} onClick={() => setPi(pi + 1)}>Passage {passages[pi + 1].part} →</button>
+            ? <button className="btn" style={{ flex: 1 }} onClick={() => switchPassage(pi + 1)}>Passage {passages[pi + 1].part} →</button>
             : <button className="btn" style={{ flex: 1 }} onClick={finish}>{allAnswered ? 'Finish Reading →' : 'Finish (unanswered = wrong) →'}</button>}
         </div>
       )}

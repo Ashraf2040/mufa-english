@@ -2,11 +2,13 @@
 import { useEffect, useState } from 'react';
 import { IELTS_LISTENING } from '../../data/ieltsListening';
 import { IELTS_READING } from '../../data/ieltsReading';
+import { IELTS_WRITING } from '../../data/ieltsWriting';
 import { gradeListening,gradeReading } from '../../lib/ieltsScore';
 import ListeningSection from './ListeningSection';
 import ReadingSection from './ReadingSection';
 import WritingSection,{WritingFeedback} from './WritingSection';
 import SpeakingSection from './SpeakingSection';
+import ReviewerPanel from './ReviewerPanel';
 const skills=['Listening','Reading','Writing','Speaking'];
 const labels=['4 audio parts • 40 questions','3 texts • 40 questions','Chart report and essay','Interview, cue card and discussion'];
 
@@ -19,7 +21,13 @@ function ObjectiveReview({name,result,sections}) {
 }
 export default function IeltsTab({onReport,onHome,activeRef}) {
   const [view,setView]=useState('hub'), [skill,setSkill]=useState(-1), [part,setPart]=useState(-1);
-  const [result,setResult]=useState({});
+  const [result,setResult]=useState({}), [bands,setBands]=useState(null), [audio,setAudio]=useState([]);
+  useEffect(()=>{
+    if(!result.speaking) {setAudio([]);return;}
+    const urls=result.speaking.map(({label,blob})=>({label,url:URL.createObjectURL(blob)}));
+    setAudio(urls);
+    return ()=>urls.forEach(x=>URL.revokeObjectURL(x.url));
+  },[result.speaking]);
   useEffect(()=>{ window.scrollTo(0,0); },[view,part]);
   useEffect(()=>{
     const active=['mock','between','practice'].includes(view);
@@ -30,13 +38,13 @@ export default function IeltsTab({onReport,onHome,activeRef}) {
     return ()=>{activeRef.current=false;window.removeEventListener('beforeunload',warn);};
   },[view,activeRef]);
   const change=v=>{setView(v);window.scrollTo(0,0);};
-  const hub=()=>{setResult({});setSkill(-1);setPart(-1);change('hub');};
+  const hub=()=>{setResult({});setBands(null);setSkill(-1);setPart(-1);change('hub');};
   const mock=view==='mock';
   const inPractice=view==='practice';
   const save=(key,value)=>{setResult(prev=>({...prev,[key]:value}));if(skill===3)change('result');else{setSkill(skill+1);change('between');}window.scrollTo(0,0);};
   function print() {
     const text=r=>`${r.raw}/${r.total} correct${r.reference===null ? '' : ` (published reference conversion: Band ${r.reference})`}`;
-    onReport({title:'Academic IELTS-style practice',score:null,rows:[['Listening',text(result.listening)],['Reading',text(result.reading)],['Writing',`${result.writing.task1.words} words (Task 1), ${result.writing.task2.words} words (Task 2); self-review only`],['Speaking','Self-review only; not graded'],['Overall band','Not provided']],footer:'Original MUFA practice material. Reference conversions are not calibrated predictions or official IELTS results.'});
+    onReport({title:'Academic IELTS-style practice',score:null,rows:[['Listening',text(result.listening)],['Reading',text(result.reading)],['Writing',bands?.writing!=null?`Reviewer-entered practice estimate: ${bands.writing}`:`${result.writing.reviews.task1.words} words (Task 1), ${result.writing.reviews.task2.words} words (Task 2); no reviewer estimate`],['Speaking',bands?.speaking!=null?`Reviewer-entered practice estimate: ${bands.speaking}`:'No reviewer estimate'],['Overall band','Not provided']],footer:'Original MUFA practice material. Reference conversions are not calibrated predictions or official IELTS results.'});
   }
   return <section aria-label="IELTS Preparation">
     {view==='hub'?<button className="btn ghost btn-sm" onClick={onHome}>← Home</button>:<button className="btn ghost btn-sm" onClick={()=>{if(!['mock','between'].includes(view)||window.confirm('End this practice mock? Answers and recordings from this attempt will be lost.')) hub();}}>← IELTS Preparation</button>}
@@ -48,7 +56,7 @@ export default function IeltsTab({onReport,onHome,activeRef}) {
           <button className="btn coral block" onClick={()=>change('brief')}>Start the practice mock</button>
         </div>
         <div className="card"><h3>Practise one skill</h3><div className="level-grid">{skills.map((label,i)=><button key={label} className="level-card" onClick={()=>{setSkill(i);setPart(-1);change('practice');}}><span className="lname">{label}</span><div className="small">{labels[i]}</div></button>)}</div></div>
-        <div className="card"><h3>What your result means</h3><p>Listening and Reading are marked item by item. MUFA shows the published IELTS raw-score conversion as a reference, not as a prediction: this original test has not been calibrated. Writing and Speaking have self-review guides but no band. There is no overall band.</p></div>
+        <div className="card"><h3>What your result means</h3><p>Listening and Reading are marked item by item. MUFA shows the published IELTS raw-score conversion as a reference, not as a prediction: this original test has not been calibrated. Writing and Speaking have self-review guides. A human reviewer can add practice estimates on this device. There is no overall band.</p></div>
       </>}
       {view==='brief'&&<div className="card"><h2>Academic-style practice mock</h2><ol>
         <li>Listening: four recordings, one play each.</li><li>Reading: 40 questions, up to 60 minutes.</li><li>Writing: two tasks in a shared 60 minutes.</li><li>Speaking: three parts with optional private playback.</li>
@@ -65,7 +73,9 @@ export default function IeltsTab({onReport,onHome,activeRef}) {
       {view==='result'&&<>
         <div className="card"><h2>Your practice result</h2><p>No overall band. The Listening and Reading conversions below are for reference only. This original form is not calibrated against the real IELTS test.</p></div>
         <ObjectiveReview name="Listening" result={result.listening} sections={IELTS_LISTENING}/><ObjectiveReview name="Reading" result={result.reading} sections={IELTS_READING}/>
-        <WritingFeedback reviews={result.writing}/><div className="card"><h3>Speaking</h3><p>{result.speaking ? `You used private playback on ${result.speaking} prompts. ` : ''}Pronunciation, fluency and speaking proficiency were not graded. Use the review prompts in speaking practice to guide your next attempt.</p></div>
+        <WritingFeedback reviews={result.writing.reviews}/><div className="card"><h3>Speaking</h3><p>{result.speaking.length ? `You recorded ${result.speaking.length} prompts. ` : ''}Pronunciation, fluency and speaking proficiency were not graded. Use the review prompts in speaking practice to guide your next attempt.</p></div>
+        <ReviewerPanel writing={Object.fromEntries(Object.entries(result.writing.drafts).map(([k,text])=>[k,{text,...IELTS_WRITING[k]}]))} speaking={audio} onBands={setBands} />
+        {bands && <div className="card" role="status"><h3>Reviewer-entered practice estimates</h3><p>Writing: {bands.writing??'Not evaluated'} · Speaking: {bands.speaking??'Not evaluated'}</p><p>No overall band. These are human reviewer inputs, not official IELTS scores.</p></div>}
         <button className="btn block" onClick={print}>Print practice report</button>
       </>}
     </div>
