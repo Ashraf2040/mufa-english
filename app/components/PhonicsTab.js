@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { stopSpeak } from '../lib/speech';
-import { audioUrl } from '../lib/variety';
+import { audioUrl, varietyOrDefault } from '../lib/variety';
 import { useLessonAudio } from '../lib/useLessonAudio';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
@@ -12,6 +12,8 @@ import VideoAdminControls from './VideoAdminControls';
 import WordPatterns from './WordPatterns';
 import { phonicsQuiz } from '../data/quickChecks';
 
+// These RP sound examples or diagrams can conflict with common US pronunciations.
+const RP_ONLY = new Set(['ɒ','ɑː','ɔː','ɜː','əʊ','ɪə','eə','ʊə','t']);
 const KIND = { own: 'Video for this sound', pair: 'Video that compares this sound with another', set: 'Video that covers this sound in a group' };
 
 export default function PhonicsTab({ user, progress, refresh }) {
@@ -33,9 +35,11 @@ export default function PhonicsTab({ user, progress, refresh }) {
   const cur = sel ? SOUNDS.find((s) => s.sym === sel) : null;
   const svg = useMemo(() => (cur ? mouthSvg(cur.mouth) : ''), [cur]);
   const wordsAudio = useLessonAudio(sel);
+  const american = varietyOrDefault() === 'american';
 
   if (cur) {
     const i = SOUNDS.indexOf(cur);
+    const rpOnly = american && RP_ONLY.has(cur.sym);
     const v = cur.video || COURSE_VIDEO;
     // Admin override for this sound: a replacement video, or removed (hidden).
     const videoKey = 'sound:' + cur.sym;
@@ -64,12 +68,13 @@ export default function PhonicsTab({ user, progress, refresh }) {
           <div role="button" tabIndex={0} aria-label="Enlarge diagram" onClick={() => setZoom(true)} style={{ margin: '10px -6px 4px', cursor: 'zoom-in' }} dangerouslySetInnerHTML={{ __html: svg.replace(/width="530" height="400"/, 'style="width:100%;height:auto;display:block"') }} />
           <button className="btn ghost btn-sm" onClick={() => setZoom(true)}>🔍 Tap to enlarge the diagram</button>
           {cur.mouth.end && <p className="muted" style={{ fontSize: 12.5, margin: '2px 0 8px' }}>The dashed yellow line shows where the tongue glides to.</p>}
+          {rpOnly && <p className="notice" role="status">This is a British RP sound lesson. The examples can sound different in American English. Switch to British English for the model audio and practice for this sound.</p>}
           <h3 style={{ margin: '10px 0 4px' }}>How to say it</h3>
           <p style={{ margin: 0 }}>{cur.how}</p>
           <h3 style={{ margin: '12px 0 4px' }}>Practice words</h3>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {cur.words.map((w) => <span key={w} className="pill" style={{ background: 'var(--tint)', border: '1px solid var(--tealline)', borderRadius: 999, padding: '6px 14px', fontWeight: 700 }}>{w}</span>)}
-            <button className="btn btn-sm" onClick={() => { stopSpeak(); wordsAudio.play('words', audioUrl('phonics-audio', `sound-${i + 1}.mp3`)); }}>{wordsAudio.label('words', '🔊 Hear the words')}</button>
+            <button disabled={rpOnly} className="btn btn-sm" onClick={() => { stopSpeak(); wordsAudio.play('words', audioUrl('phonics-audio', `sound-${i + 1}.mp3`)); }}>{wordsAudio.label('words', '🔊 Hear the words')}</button>
             <audio ref={wordsAudio.audio} preload="none" />
           </div>
           {wordsAudio.error && <p className="error" role="alert">{wordsAudio.error}</p>}
@@ -77,8 +82,8 @@ export default function PhonicsTab({ user, progress, refresh }) {
           {!removed && <h3 style={{ margin: '12px 0 4px' }}>Watch a video</h3>}
           {!removed && <VideoPlayer id={effId} label={ov?.youtubeId ? 'Admin video' : v.label} by={ov?.youtubeId ? 'Replaced by the app admin' : (cur.video ? KIND[v.kind] : 'Full course')} />}
           {isAdmin && <VideoAdminControls videoKey={videoKey} override={ov} hasVideo={!removed} onSaved={setOverrides} />}
-          <SpeakPractice key={'sp' + cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />
-          <QuickCheck key={cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />
+          {!rpOnly && <SpeakPractice key={'sp' + cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} words={cur.words} tip={cur.mistake} best={spAvg('phonics:' + cur.sym + ':', cur.words)} refresh={refresh} />}
+          {!rpOnly && <QuickCheck key={cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>← /{SOUNDS[i - 1]?.sym}/</button>
@@ -99,7 +104,7 @@ export default function PhonicsTab({ user, progress, refresh }) {
       {modeBar}
       <div className="card">
         <h2 style={{ marginTop: 0 }}>🔤 The 44 sounds of English</h2>
-        <p className="muted" style={{ marginTop: 0 }}>{Object.keys(checks).filter((k) => k.startsWith('phonics:')).length} of 44 quick checks done. Tap a sound to see how your mouth and tongue move, hear practice words, and watch a video. Based on British English (RP).</p>
+        <p className="muted" style={{ marginTop: 0 }}>{Object.keys(checks).filter((k) => k.startsWith('phonics:')).length} of 44 quick checks done. Tap a sound to see how your mouth and tongue move, hear practice words, and watch a video. Sound charts are based on British English (RP). Some sound lessons need British mode. Third-party videos keep their original voices.</p>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {[{ id: 'all', name: 'All 44' }, ...GROUPS].map((g) => (
             <button key={g.id} className={'btn btn-sm' + (filter === g.id ? '' : ' ghost')} onClick={() => setFilter(g.id)}>{g.name}</button>

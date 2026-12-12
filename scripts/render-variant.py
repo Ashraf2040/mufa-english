@@ -22,10 +22,17 @@ outs = [j['out'] for j in jobs]
 if len(set(outs)) != len(outs):
     raise SystemExit('Duplicate output names')
 for j in jobs:
-    if not re.fullmatch(r'[a-zA-Z0-9./-]+', j['out']) or not j['text'].strip():
+    if not re.fullmatch(r'[a-zA-Z0-9-]+/[a-zA-Z0-9-]+\.mp3', j['out']) or not j['text'].strip():
         raise SystemExit('Invalid job ' + json.dumps(j)[:120])
-identity = hashlib.sha256(pathlib.Path(__file__).read_bytes() + args.jobs.read_bytes() + args.model.read_bytes()[:0]).hexdigest()
-identity = hashlib.sha256(pathlib.Path(__file__).read_bytes() + args.jobs.read_bytes()).hexdigest()
+model_hash = hashlib.sha256(args.model.read_bytes()).hexdigest()
+config_hash = hashlib.sha256(pathlib.Path(str(args.model) + '.json').read_bytes()).hexdigest()
+expected = {
+    'us': ('9127a559e11603f10b366d1a20ac7426826081dbc521de4c2420c57728d73f0f', '2efdc6d7f954588b8180132cbd9b8001933fdd00932c92bc92fd0d2028a9eb3d'),
+    'gb': ('fc3d92d266b1a6c03af2a38215e0eee430ca7fb360f641d7c3dcb17c7670c0f3', '8cc5a7678bf893c35cb6fde5d0812fb7e2b63e1eef54db250afd525277471f2d'),
+}
+if not jobs or any(expected.get(j['out'][:2]) != (model_hash, config_hash) for j in jobs):
+    raise SystemExit('Model/config does not match the requested recording variety')
+identity = hashlib.sha256(pathlib.Path(__file__).read_bytes() + args.jobs.read_bytes() + model_hash.encode() + config_hash.encode()).hexdigest()
 out = args.staging
 out.mkdir(parents=True, exist_ok=True)
 checkpoint = out/'progress.json'

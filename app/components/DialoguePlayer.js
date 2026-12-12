@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { listEnglishVoices, pickRehamVoice, pickSecondVoice, speakLine, stopSpeak } from '../lib/speech';
+import { listEnglishVoices, pickRehamVoice, pickSecondVoice, speakLine, stopSpeak, voiceUnavailableMessage } from '../lib/speech';
 import { displaySpeaker } from '../lib/personalize';
 import dialogueAudio from '../data/dialogueAudio.json';
 import dialogueAudioUs from '../data/dialogueAudioUs.json';
@@ -35,7 +35,7 @@ export default function DialoguePlayer({ title, task, lines, first, onClose, sce
   const idxRef = useRef(-1);
   const voicesRef = useRef(null);
 
-  const NO_VOICE_MSG = 'No English voice was found on this device, so audio cannot play. Try another browser (Chrome works best) or check your device language settings.';
+  const NO_VOICE_MSG = voiceUnavailableMessage();
 
   // Distinct speakers, in order of first appearance.
   function speakersOf(ls) {
@@ -147,8 +147,8 @@ export default function DialoguePlayer({ title, task, lines, first, onClose, sce
     let live = true;
     listEnglishVoices().then((vs) => {
       if (!live) return;
-      if (!vs.length) { setAudioErr(NO_VOICE_MSG); return; }
       const a = pickRehamVoice(vs);
+      if (!a) { setAudioErr(NO_VOICE_MSG); return; }
       const b = pickSecondVoice(vs, a);
       const info = { a, b, twoVoices: !!b };
       voicesRef.current = info;

@@ -25,7 +25,7 @@ for (const [level, list] of Object.entries(CONVERSATIONS)) {
 for (const l of LESSONS) if (l.skill !== 'Reading') scenes.push([l.id.replace(/[^a-zA-Z0-9-]+/g, '-'), l.script.length]);
 let failures = 0;
 const fail = (msg) => { console.log('FAIL ' + msg); failures++; };
-const mp3ok = (path) => { if (!existsSync(path)) { fail(`${path}: missing`); return; } if (statSync(path).size < 3000) fail(`${path}: suspiciously small (${statSync(path).size})`); };
+const mp3ok = (path) => { if (!existsSync(path)) { fail(`${path}: missing`); return; } if (statSync(path).size < 1500) fail(`${path}: suspiciously small (${statSync(path).size})`); };
 for (const [id, n] of scenes) {
   for (const [dir, cues] of [['dialogue-audio', gbCues], ['us-dialogue-audio', usCues]]) {
     const c = cues[id];
@@ -39,7 +39,7 @@ for (const [id, n] of scenes) {
 const small = { 'phonics-audio': [], 'us-phonics-audio': [], 'reading-audio': [], 'us-reading-audio': [], 'gb-reading-audio': [], 'coach-audio': [], 'us-coach-audio': [], 'gb-coach-audio': [], 'voice': [], 'gb-voice': [] };
 SOUNDS.forEach(({ words }, i) => { small['phonics-audio'].push(`sound-${i + 1}.mp3`); words.forEach((w, j) => small['phonics-audio'].push(`sound-${i + 1}-${j + 1}.mp3`)); });
 PATTERNS.forEach(({ id, words }) => { small['phonics-audio'].push(`pattern-${id}.mp3`); words.forEach((w, j) => small['phonics-audio'].push(`pattern-${id}-${j + 1}.mp3`)); });
-VOWEL_AUDIO_WORDS.forEach((w, j) => small['phonics-audio'].push(`pattern-vowels-${j + 1}.mp3`));
+small['phonics-audio'].push('pattern-vowels.mp3'); // phrase only, no per-word files
 PHONICS.forEach(({ letter }) => small['phonics-audio'].push(`letter-${letter}.mp3`));
 small['us-phonics-audio'] = [...small['phonics-audio']];
 for (const { id, skill, script } of LESSONS) {

@@ -63,18 +63,24 @@ let spokeOnce = false;
 // for the FIXED interview lines. Anything else (or any failure) falls
 // back to the browser voice below. One shared <audio> element, unlocked
 // on the first tap, so iPhone Safari allows later automatic playback.
-let manifest = null, manifestTried = false, rec = null;
-function loadManifest() {
-  if (manifestTried || typeof window === 'undefined') return;
-  manifestTried = true;
-  const apply = (m) => {
-    manifest = { exact: new Map(), pats: [] };
-    m.forEach((e) => { if (e.k) manifest.exact.set(e.k, e.f); else manifest.pats.push([new RegExp(e.re), e.f]); });
-  };
-  fetch(audioUrl('voice', 'manifest.json')).then((r) => (r.ok ? r.json() : [])).then(apply).catch(() => { manifest = null; });
+let rec = null;
+const manifests = new Map();
+const manifestLoading = new Set();
+function loadManifest(variety = varietyOrDefault()) {
+  if (typeof window === 'undefined' || manifests.has(variety) || manifestLoading.has(variety)) return;
+  manifestLoading.add(variety);
+  fetch(audioUrl('voice', 'manifest.json', variety)).then((r) => {
+    if (!r.ok) throw new Error('Recording list unavailable');
+    return r.json();
+  }).then((m) => {
+    const exact = new Map(), pats = [];
+    m.forEach((e) => { if (e.k) exact.set(e.k, e.f); else pats.push([new RegExp(e.re), e.f]); });
+    manifests.set(variety, { exact, pats });
+  }).catch(() => {}).finally(() => manifestLoading.delete(variety));
 }
-if (typeof window !== 'undefined') setTimeout(() => { loadManifest(); loadClips(); }, 0);
+if (typeof window !== 'undefined') setTimeout(() => { loadManifest('american'); loadManifest('british'); loadClips(); }, 0);
 function recFor(text) {
+  const manifest = manifests.get(varietyOrDefault());
   if (!manifest) return null;
   const k = String(text).trim().toLowerCase().replace(/\s+/g, ' ');
   if (manifest.exact.has(k)) return manifest.exact.get(k);
@@ -122,25 +128,17 @@ export function listEnglishVoices() {
   });
 }
 // Reham's voice, picked from an already-loaded list (same preference as speak()).
-export function pickRehamVoice(vs) {
-  const en = (vs || []).filter(isEnVoice);
-  const lang = varietyLang();
-  const chosen = new RegExp('^' + lang.replace('-', '[-_]') + '$', 'i');
-  return en.find((v) => PREFER_FEMALE.test(v.name || '') && chosen.test(v.lang))
-    || en.find((v) => PREFER_FEMALE.test(v.name || '') && /en[-_](US|GB)/i.test(v.lang))
-    || en.find((v) => chosen.test(v.lang))
-    || en.find((v) => /en[-_](US|GB)/i.test(v.lang))
-    || en[0] || null;
+const matchesVariety = (v) => String(v?.lang || '').replaceAll('_', '-').toLowerCase() === varietyLang().toLowerCase();
+export function voiceUnavailableMessage() {
+  return `No ${varietyOrDefault() === 'american' ? 'American' : 'British'} English voice is available on this device. Read the text, or enable that voice in your device settings.`;
 }
-// A second, different English voice for the other speaker — a male voice
-// when the device has one, otherwise any other English voice. Null when
-// the device has only one English voice (caller falls back to pitch).
+export function pickRehamVoice(vs) {
+  const en = (vs || []).filter(matchesVariety);
+  return en.find((v) => PREFER_FEMALE.test(v.name || '')) || en[0] || null;
+}
 export function pickSecondVoice(vs, first) {
-  const en = (vs || []).filter(isEnVoice).filter((v) => v !== first && v.name !== (first && first.name));
-  return en.find((v) => PREFER_MALE.test(v.name || '') && /en[-_]US/i.test(v.lang))
-    || en.find((v) => PREFER_MALE.test(v.name || '') && /en[-_]GB/i.test(v.lang))
-    || en.find((v) => PREFER_MALE.test(v.name || ''))
-    || en[0] || null;
+  const en = (vs || []).filter((v) => matchesVariety(v) && v !== first && v.name !== first?.name);
+  return en.find((v) => PREFER_MALE.test(v.name || '')) || en[0] || null;
 }
 // Speak one line with an explicit voice. Resolves on end, error, or a
 // safety timeout (some browsers never fire onend after a cancel). It
@@ -152,7 +150,9 @@ export function speakLine(text, { voice, rate, pitch } = {}) {
     const finish = (ok) => { if (done) return; done = true; resolve(ok); };
     try {
       const u = new SpeechSynthesisUtterance(text);
-      if (voice) { u.voice = voice; u.lang = voice.lang || 'en-US'; } else u.lang = 'en-US';
+      const chosen = matchesVariety(voice) ? voice : pickEnglishVoice();
+      if (!chosen) { finish(false); return; }
+      u.voice = chosen; u.lang = varietyLang();
       u.rate = rate || VOICE.rate;
       u.pitch = pitch == null ? VOICE.pitch : pitch;
       u.onend = () => finish(true);
@@ -212,14 +212,14 @@ function speakSynth(text, onEnd, run) {
     if (run !== speechRun) return false;
     const voice = pickEnglishVoice();
     if (!voice) {
-      ttsError('No English voice was found on this device, so audio cannot play. Try another browser (Chrome works best) or check your device language settings.');
+      ttsError(voiceUnavailableMessage());
       miaSpeakingEvent(false);
       if (onEnd) setTimeout(() => onEnd(false), 0);
       return false;
     }
     const u = new SpeechSynthesisUtterance(text);
     u.voice = voice;
-    u.lang = voice.lang || 'en-US';
+    u.lang = varietyLang();
     u.rate = spokeOnce ? VOICE.rate : VOICE.firstRate;
     u.pitch = VOICE.pitch;
     spokeOnce = true;
@@ -230,7 +230,7 @@ function speakSynth(text, onEnd, run) {
     miaSpeakingEvent(true, text);
     return true;
   };
-  const haveVoices = window.speechSynthesis.getVoices().length > 0;
+  const haveVoices = window.speechSynthesis.getVoices().some(matchesVariety);
   if (!haveVoices && !voicesTried) {
     voicesTried = true;
     let done = false;

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { PATTERNS, SYLLABLES, VOWELS } from '../data/wordPatterns';
 import { getQuiz } from '../data/quickChecks';
 import { stopSpeak } from '../lib/speech';
-import { audioUrl } from '../lib/variety';
+import { audioUrl, varietyOrDefault } from '../lib/variety';
 import { useLessonAudio } from '../lib/useLessonAudio';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
@@ -18,12 +18,14 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
   if (sel) {
     const isV = sel === 'vowels';
     const p = isV ? null : PATTERNS.find((x) => x.id === sel);
+    const american = varietyOrDefault() === 'american';
     const id = isV ? 'all' : p.id;
     return (
       <div>
         <button className="btn ghost btn-sm" onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(null); }}>← Word patterns</button>
         <div className="card" style={{ marginTop: 10 }}>
           <audio ref={wordsAudio.audio} preload="none" />
+          {american && <p className="small">The word recordings use American English. Some printed vowel symbols and pronunciation rules reflect British English.</p>}
           {wordsAudio.error && <p className="error" role="alert">{wordsAudio.error}</p>}
           {isV ? (
             <>

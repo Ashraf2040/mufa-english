@@ -1,0 +1,11 @@
+American English MP3s synthesized offline for MUFA English, paced with
+pauses and loudness-normalized. No engine, weights, corpus recordings or user
+data are distributed here.
+
+Model: Piper en_US-libritts-high, revision 375a0fe641dea077c2a47b4e9a056d6da521eed3, trained from scratch on
+LibriTTS train-clean-360 (no fine-tuning base).
+https://huggingface.co/rhasspy/piper-voices/tree/375a0fe641dea077c2a47b4e9a056d6da521eed3/en/en_US/libritts/high
+
+Voice training source (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/):
+* LibriTTS: Zen, Dang, Wang, Chen, Zhang, Yu (2019), corpus of English speech
+  from LibriVox public-domain audiobooks. https://www.openslr.org/60/

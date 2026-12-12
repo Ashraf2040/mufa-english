@@ -2,7 +2,7 @@
 TTS 1.9.1, FFmpeg and Node 22.15+. Same pacing and publishing rules as the
 British renderer (render-dialogue-vctk.py), with the LibriTTS US model
 (trained from scratch on LibriTTS, CC BY 4.0).
-Run: python3 scripts/render-dialogue-us.py /path/to/en_US-libritts_r-medium.onnx /path/to/staging --limit 20
+Run: python3 scripts/render-dialogue-us.py /path/to/en_US-libritts-high.onnx /path/to/staging --limit 20
 Rerun with the same staging path to resume; publish files only after its full manifest exists.
 """
 import argparse

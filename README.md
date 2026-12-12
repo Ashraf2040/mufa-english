@@ -436,3 +436,28 @@ MIT-licensed Rocketbox GLBs for Ms. Carter and Reham (see above);
   above the table. The wall screen topic is drawn as a canvas texture on the
   screen mesh, so the text always fits inside the screen.
 - Screenshots (desktop + 390px) live in `screenshots/`.
+
+### English voice choice
+
+The first-visit voice choice is stored in this browser. Use the profile menu
+under **App voice** to change it. Lessons use the selected recording and its
+own dialogue timings. For live prompts, MUFA uses a matching device voice
+when a fixed recording isn't available. It doesn't substitute the other
+accent. Speech recognition is requested in the selected variety; the browser
+controls which recognition services are available. The app doesn't change
+third-party videos, other callers' voices, or saved learner recordings.
+
+The 44-sound curriculum is still based on British RP. American mode provides
+American word examples where they fit and labels the RP-specific lessons
+that require British mode. This isn't a second, independently written
+American phonics curriculum. The existing lip-sync clips contain American
+speech, so only American mode plays them.
+
+New US assets use the pinned from-scratch LibriTTS High model; new UK assets
+use the pinned VCTK model with a Hi-Fi TTS base. Each asset folder's VOICE.txt
+names its revisions and training sources. Build small-asset inputs with
+`node scripts/build-variant-jobs.mjs <jobs-directory>`. Run
+`render-variant.py` with the pinned model and a separate staging directory per
+job file. Run `render-dialogue-us.py` with the pinned US model for the
+American scene bank and timings. Move completed outputs to their matching
+folders, then run `node scripts/verify-variant-audio.mjs`.

@@ -22,6 +22,7 @@ import InterviewTab from './components/InterviewTab';
 import DialoguePlayer from './components/DialoguePlayer';
 import { useLessonAudio, stopLessonAudio } from './lib/useLessonAudio';
 import dialogueAudio from './data/dialogueAudio.json';
+import dialogueAudioUs from './data/dialogueAudioUs.json';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
 import PlacementTest from './components/PlacementTest';
@@ -176,7 +177,8 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   // the Real Life dialogues); per-line Listen plays that line's segment.
   // Scene ids are URL-safe slugs of the lesson id (see generate-lesson-audio.mjs).
   const sceneId = lesson.id.replace(/[^a-zA-Z0-9-]+/g, '-');
-  const sceneCues = isReading ? null : dialogueAudio[sceneId];
+  const sceneBank = varietyOrDefault() === 'american' ? dialogueAudioUs : dialogueAudio;
+  const sceneCues = isReading ? null : sceneBank[sceneId];
   const hasSceneAudio = Array.isArray(sceneCues) && sceneCues.length === lesson.script.length;
   const playLine = (i) => {
     stopSpeak();
@@ -427,17 +429,16 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
   );
 }
 
-function HomeTab({ user, progress, goTab, lite3D }) {
+function HomeTab({ user, progress, goTab, lite3D, accent }) {
   const first = firstName(user);
   const totalLessons = LESSONS.length;
   const done = Object.keys(progress?.lessons || {}).length;
   const goal = weeklyGoal(progress);
   const [onboard, setOnboard] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [pickAccent, setPickAccent] = useState(false);
+  const pickAccent = !accent;
   useEffect(() => {
     try {
-      if (!getVariety()) setPickAccent(true);
       if (window.localStorage.getItem('mufa-onboard') !== '1') setOnboard(0);
       const d = window.localStorage.getItem('mufa-interview-draft');
       if (d) setDraft(JSON.parse(d));
@@ -453,11 +454,11 @@ function HomeTab({ user, progress, goTab, lite3D }) {
       {pickAccent && (
         <div className="card" style={{ borderColor: '#0f766e' }}>
           <h2>Choose your English</h2>
-          <p className="muted">Which English should Reham and the lessons speak — American or British? You can change this any time from the menu.</p>
+          <p className="muted">Choose the voice for MUFA lessons and Reham. You can change it in the menu. Device voices depend on what is installed, and videos from other sites keep their own audio.</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {VARIETIES.map((v) => (
-              <button key={v.id} className="btn" style={{ flex: 1, minWidth: 140, padding: '14px 10px', fontSize: 16 }} onClick={() => { setVariety(v.id); setPickAccent(false); }}>
-                <span style={{ fontSize: 26, display: 'block' }} aria-hidden="true">{v.icon}</span>{v.label}
+              <button key={v.id} className="btn" style={{ flex: 1, minWidth: 140, padding: '14px 10px', fontSize: 16 }} onClick={() => { stopLessonAudio(); setVariety(v.id); }}>
+                <span style={{ fontSize: 18, display: 'grid', placeItems: 'center', margin: '0 auto 6px', width: 44, height: 34, border: '1px solid currentColor', borderRadius: 8 }} aria-hidden="true">{v.icon}</span>{v.label}
               </button>
             ))}
           </div>
@@ -1520,6 +1521,12 @@ export default function Home() {
   const [lite3D, setLite3D] = useState(false);
   const [dark, setDark] = useState(false);
   const [accent, setAccent] = useState(null);
+  useEffect(() => {
+    const syncAccent = () => setAccent(getVariety());
+    syncAccent();
+    window.addEventListener('mufa-variety', syncAccent);
+    return () => window.removeEventListener('mufa-variety', syncAccent);
+  }, []);
   const [installEvt, setInstallEvt] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [miaCaption, setMiaCaption] = useState('');
@@ -1617,7 +1624,8 @@ export default function Home() {
               <div className="topbar-menu-user"><b>{user.name}</b><span>{user.email}</span></div>
               <button role="menuitem" onClick={() => { toggleTheme(); setMenuOpen(false); }}>{dark ? '☀️ Light mode' : '🌙 Dark mode'}</button>
               <button role="menuitem" onClick={() => { toggleLite3D(); setMenuOpen(false); }}>{lite3D ? '✨ Use 3D mode' : '🪶 Lite mode'}</button>
-              <button role="menuitem" onClick={() => { const next = (accent || varietyOrDefault()) === 'british' ? 'american' : 'british'; setVariety(next); setAccent(next); setMenuOpen(false); }}>🔊 App voice: {(accent || varietyOrDefault()) === 'british' ? '🇬🇧 British' : '🇺🇸 American'}</button>
+              <div className="small" style={{ padding: '6px 12px' }}>App voice</div>
+              {VARIETIES.map((v) => <button key={v.id} role="menuitemradio" aria-checked={accent === v.id} onClick={() => { if (accent !== v.id) { stopLessonAudio(); setVariety(v.id); } setMenuOpen(false); }}><span aria-hidden="true">{v.icon} </span>{v.label}{accent === v.id ? ' ✓' : ''}</button>)}
               {installEvt && <button role="menuitem" onClick={() => { installEvt.prompt(); setInstallEvt(null); setMenuOpen(false); }}>⬇ Install app</button>}
               <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>⇄ Switch account</button>
               <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>Sign out</button>
@@ -1635,9 +1643,9 @@ export default function Home() {
         </div>
       ))}
       {storageError && <div className="main"><div className="notice"><b>Storage not configured:</b> progress and groups cannot be saved until BLOB_STORE_ID is set in Vercel. Lessons still work on this device.</div></div>}
-      {ttsError && <div className="main" style={{ paddingBottom: 0 }}><div className="error">🔇 {ttsError} <button className="btn ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => setTtsError('')}>Dismiss</button></div></div>}
+      {ttsError && <div className="main" style={{ paddingBottom: 0 }}><div className="error" role="alert">🔇 {ttsError} <button className="btn ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => setTtsError('')}>Dismiss</button></div></div>}
       <div className="main">
-        {tab === 'home' && <HomeTab user={user} progress={progress} goTab={setTab} lite3D={lite3D} />}
+        {tab === 'home' && <HomeTab accent={accent} user={user} progress={progress} goTab={setTab} lite3D={lite3D} />}
         {tab === 'learn' && <LearnTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
         {tab === 'coach' && <CoachTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
