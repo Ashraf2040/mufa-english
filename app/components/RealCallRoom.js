@@ -49,8 +49,15 @@ function initialsOf(label) {
 
 export function VideoTile({ stream, label, mine, active, small, note, camOff, hand, tileMuted, initials }) {
   const ref = useRef(null);
-  useEffect(() => { if (ref.current && stream) ref.current.srcObject = stream; }, [stream]);
-  const showVideo = stream && !camOff;
+  const showVideo = Boolean(stream && !camOff);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !showVideo) return undefined;
+    // Local previews never need the mic or captured screen audio. Do not
+    // change the original stream used for sending and recording.
+    element.srcObject = mine ? new MediaStream(stream.getVideoTracks()) : stream;
+    return () => { element.srcObject = null; };
+  }, [stream, mine, showVideo]);
   return (
     <figure className="video-tile" style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: showVideo ? '#0b1f1e' : '#f0fdfa', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
       {showVideo ? (
@@ -319,7 +326,7 @@ export default function RealCallRoom({ code, name, isHost, video, coach = false,
             </p>
             {stage.kind === 'screen' && (
               stageScreenStream
-                ? <VideoTile stream={stageScreenStream} label={stage.by === 'me' ? 'Your screen' : `${stage.byName}'s screen`} />
+                ? <VideoTile stream={stageScreenStream} label={stage.by === 'me' ? 'Your screen' : `${stage.byName}'s screen`} mine={stage.by === 'me'} />
                 : <p style={{ color: '#fff', textAlign: 'center', padding: 20 }}>Waiting for the shared screen…</p>
             )}
             {stage.kind === 'material' && (

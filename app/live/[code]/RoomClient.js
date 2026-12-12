@@ -29,7 +29,6 @@ function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin, coach }
         if (dead) { stream.getTracks().forEach((t) => t.stop()); return; }
         setPreview(stream);
         setDenied(false);
-        if (vref.current && guestVideo) vref.current.srcObject = stream;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
           ctx = new AC();
@@ -53,6 +52,14 @@ function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin, coach }
     })();
     return () => { dead = true; cancelAnimationFrame(raf); try { ctx?.close(); } catch (e) {} stream?.getTracks().forEach((t) => t.stop()); };
   }, [guestVideo]);
+
+  useEffect(() => {
+    const element = vref.current;
+    if (!element || !preview || !guestVideo) return undefined;
+    // The mic meter uses the full capture, but the camera preview does not.
+    element.srcObject = new MediaStream(preview.getVideoTracks());
+    return () => { element.srcObject = null; };
+  }, [preview, guestVideo]);
 
   return (
     <div className="card">
