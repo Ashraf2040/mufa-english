@@ -60,7 +60,7 @@ export default function IeltsTab({onReport,onHome,activeRef}) {
       </>}
       {view==='brief'&&<div className="card"><h2>Academic-style practice mock</h2><ol>
         <li>Listening: four recordings, one play each.</li><li>Reading: 40 questions, up to 60 minutes.</li><li>Writing: two tasks in a shared 60 minutes.</li><li>Speaking: three parts with optional private playback.</li>
-      </ol><p>MUFA holds your IELTS answers only in this session. Do not reload or leave the tab during the attempt. If you have already used the skill practice, you will recognise these questions.</p><p>This is a practice simulation, with shorter Listening recordings than IELTS and no external examiner.</p><button className="btn block" onClick={()=>{setSkill(0);setResult({});change('mock');}}>Begin Listening</button></div>}
+      </ol><p>MUFA holds your IELTS answers only in this session. Do not reload or leave the tab during the attempt. If you have already used the skill practice, you will recognise these questions.</p><p>Allow about 22 minutes for the audio, plus your preview time and two minutes to review. The recordings are synthetic, and this is not a calibrated IELTS test.</p><button className="btn block" onClick={()=>{setSkill(0);setResult({});change('mock');}}>Begin Listening</button></div>}
       {view==='between'&&<div className="card"><h3>Next: {skills[skill]}</h3><p>The previous section is complete. Start when you are ready.</p><button className="btn block" onClick={()=>change('mock')}>Begin {skills[skill]}</button></div>}
       {mock && <p className="notice"><b>Practice mock</b> · Section {skill+1} of 4: {skills[skill]}</p>}
       {inPractice&&part===-1&&skill<2&&<div className="card"><h3>{skills[skill]} practice</h3>{(skill===0?IELTS_LISTENING:IELTS_READING).map((item,i)=><button key={item.part} className="btn ghost block" style={{marginBottom:8}} onClick={()=>setPart(i)}>{item.title}</button>)}</div>}
@@ -71,7 +71,7 @@ export default function IeltsTab({onReport,onHome,activeRef}) {
         {skill===3 && <SpeakingSection mode={view} onComplete={n=>save('speaking',n)} onExit={hub}/>}
       </>}
       {view==='result'&&<>
-        <div className="card"><h2>Your practice result</h2><p>No overall band. The Listening and Reading conversions below are for reference only. This original form is not calibrated against the real IELTS test.</p></div>
+        <div className="card"><h2>Your practice result</h2><p>There is no overall band. Raw scores show how many answers you got right on this MUFA test. The IELTS conversions are reference points, not predictions. Any Writing or Speaking estimates are supplied by a human reviewer, not by MUFA or IELTS.</p></div>
         <ObjectiveReview name="Listening" result={result.listening} sections={IELTS_LISTENING}/><ObjectiveReview name="Reading" result={result.reading} sections={IELTS_READING}/>
         <WritingFeedback reviews={result.writing.reviews}/><div className="card"><h3>Speaking</h3><p>{result.speaking.length ? `You recorded ${result.speaking.length} prompts. ` : ''}Pronunciation, fluency and speaking proficiency were not graded. Use the review prompts in speaking practice to guide your next attempt.</p></div>
         <ReviewerPanel writing={Object.fromEntries(Object.entries(result.writing.drafts).map(([k,text])=>[k,{text,...IELTS_WRITING[k]}]))} speaking={audio} onBands={setBands} />
