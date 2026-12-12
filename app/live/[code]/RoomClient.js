@@ -6,60 +6,80 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import RealCallRoom from '../../components/RealCallRoom';
+import { checkCallDevices, pickLiveTrack, stopCapture, watchCallDevices } from '../../lib/callDevices';
 
 const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 
 // Pre-join lobby: live camera preview + mic level meter. The preview
 // stream is stopped on unmount (when the person joins), so the room
 // hook can open the devices fresh.
-function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin, coach }) {
+function Lobby({ code, name, setName, guestVideo, setGuestVideo, guestAudio, setGuestAudio, onJoin, coach }) {
   const [preview, setPreview] = useState(null);
-  const [denied, setDenied] = useState(false);
+  const [issues, setIssues] = useState({});
+  const [busy, setBusy] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [level, setLevel] = useState(0);
+  const [meterPaused, setMeterPaused] = useState(false);
+  const [, refreshTracks] = useState(0);
   const vref = useRef(null);
+  const meterRef = useRef(null);
+  const camera = pickLiveTrack(preview, 'video');
+  const mic = pickLiveTrack(preview, 'audio');
 
   useEffect(() => {
-    let stream = null; let ctx = null; let raf = 0; let dead = false;
-    (async () => {
+    let stream = null; let ctx = null; let raf = 0; let dead = false; let unwatch;
+    setBusy(true); setPreview(null); setIssues({}); setLevel(0); setReady(false); setMeterPaused(false);
+    checkCallDevices({ audio: guestAudio, video: guestVideo, isCurrent: () => !dead }).then((result) => {
+      if (dead || !result) return;
+      stream = result.stream;
+      setPreview(stream); setIssues(result.issues); setBusy(false);
+      unwatch = watchCallDevices(stream, () => refreshTracks((n) => n + 1));
+      const track = pickLiveTrack(stream, 'audio');
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!track) return;
+      if (!AC) { setMeterPaused(true); return; }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
-          video: guestVideo ? { width: 480, height: 360 } : false,
-        });
-        if (dead) { stream.getTracks().forEach((t) => t.stop()); return; }
-        setPreview(stream);
-        setDenied(false);
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          ctx = new AC();
-          const src = ctx.createMediaStreamSource(stream);
-          const an = ctx.createAnalyser();
-          an.fftSize = 512;
-          src.connect(an);
-          const buf = new Uint8Array(an.frequencyBinCount);
-          const tick = () => {
-            an.getByteTimeDomainData(buf);
-            let s = 0;
-            for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
-            setLevel(Math.min(1, Math.sqrt(s / buf.length) * 3));
-            raf = requestAnimationFrame(tick);
-          };
-          tick();
-        }
-      } catch (e) {
-        setDenied(true);
-      }
-    })();
-    return () => { dead = true; cancelAnimationFrame(raf); try { ctx?.close(); } catch (e) {} stream?.getTracks().forEach((t) => t.stop()); };
-  }, [guestVideo]);
+        ctx = new AC(); meterRef.current = ctx;
+        const src = ctx.createMediaStreamSource(new MediaStream([track]));
+        const an = ctx.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an); // Measure only. No connection to a speaker.
+        const buf = new Uint8Array(an.frequencyBinCount);
+        const tick = () => {
+          setMeterPaused(ctx.state !== 'running');
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+          setLevel(Math.min(1, Math.sqrt(sum / buf.length) * 3));
+          raf = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch { setMeterPaused(true); }
+    });
+    return () => {
+      dead = true; cancelAnimationFrame(raf); unwatch?.();
+      if (meterRef.current === ctx) meterRef.current = null;
+      ctx?.close().catch(() => {}); stopCapture(stream);
+    };
+  }, [guestAudio, guestVideo, attempt]);
 
   useEffect(() => {
     const element = vref.current;
-    if (!element || !preview || !guestVideo) return undefined;
-    // The mic meter uses the full capture, but the camera preview does not.
-    element.srcObject = new MediaStream(preview.getVideoTracks());
+    if (!element || !camera || !guestVideo) return undefined;
+    element.srcObject = new MediaStream([camera]);
     return () => { element.srcObject = null; };
-  }, [preview, guestVideo]);
+  }, [camera, guestVideo]);
+
+  const cameraStatus = !guestVideo ? 'Camera off' : busy ? 'Checking camera…' :
+    !camera ? issues.video || 'Camera disconnected. Check the device and try again.' :
+    camera.muted ? 'Camera interrupted. Check the device and try again.' :
+    ready ? 'Camera preview is live.' : 'Camera connected. Waiting for a picture…';
+  const micStatus = !guestAudio ? 'Microphone off' : busy ? 'Checking microphone…' :
+    !mic ? issues.audio || 'Microphone disconnected. Check the device and try again.' :
+    mic.muted ? 'Microphone interrupted. Check the device and try again.' :
+    meterPaused ? 'Microphone connected. Tap the button below to check the level.' :
+    level > 0.05 ? 'Microphone: sound detected.' : 'Microphone connected. Speak to check the level.';
 
   return (
     <div className="card">
@@ -68,31 +88,32 @@ function Lobby({ code, name, setName, guestVideo, setGuestVideo, onJoin, coach }
 
       <div className="lobby-check">
         <div className="lobby-preview">
-          {preview && guestVideo ? (
-            <video ref={vref} autoPlay playsInline muted style={{ width: '100%', borderRadius: 12, display: 'block', background: '#0b1f1e' }} />
+          {camera && guestVideo ? (
+            <video ref={vref} autoPlay playsInline muted onPlaying={(e) => setReady(e.currentTarget.videoWidth > 0)} onLoadedData={(e) => { if (!e.currentTarget.paused) setReady(e.currentTarget.videoWidth > 0); }} onEmptied={() => setReady(false)} onPause={() => setReady(false)} style={{ width: '100%', borderRadius: 12, display: 'block', background: '#0b1f1e' }} />
           ) : (
             <div className="video-placeholder" style={{ minHeight: 160, borderRadius: 12 }}>
               <div className="initials">{(name.trim()[0] || '?').toUpperCase()}</div>
-              <div className="vp-note">{denied ? 'Camera/mic blocked' : guestVideo ? 'Starting camera…' : 'Audio only'}</div>
             </div>
           )}
+          <p className="small" role="status"><b>Camera:</b> {cameraStatus}</p>
+          {camera && guestVideo && !camera.muted && !ready && <button className="btn ghost btn-sm" onClick={() => vref.current?.play().catch(() => {})}>Play camera preview</button>}
         </div>
         <div className="lobby-mic">
-          <span className="lbl">Mic check — say “hello”</span>
-          <div className="meter" aria-label="Microphone level"><i style={{ width: `${Math.round(level * 100)}%` }} /></div>
-          {denied ? (
-            <p className="small">Camera/microphone are blocked. You can still join and use chat, then allow access in your browser and tap Retry in the room.</p>
-          ) : (
-            <p className="small">{level > 0.05 ? 'Your microphone works.' : 'No sound detected yet — check your microphone if the bar stays flat.'}</p>
-          )}
+          <span className="lbl">Mic check: say “hello”</span>
+          <div className="meter" aria-label="Microphone level"><i style={{ width: `${mic && !mic.muted && guestAudio ? Math.round(level * 100) : 0}%` }} /></div>
+          <p className="small" role="status">{micStatus}</p>
+          {meterPaused && meterRef.current && <button className="btn ghost btn-sm" onClick={() => meterRef.current?.resume().catch(() => {})}>Start mic level check</button>}
+          <p className="small">Your test stays on this device. Your browser may remember permission and not show a prompt again.</p>
         </div>
       </div>
 
       <label htmlFor="lobby-name">Your name (shown to friends)</label>
       <input id="lobby-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={40} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-        <button className={`btn ${guestVideo ? '' : 'ghost'} btn-sm`} onClick={() => setGuestVideo(true)}>Video on</button>
-        <button className={`btn ${guestVideo ? 'ghost' : ''} btn-sm`} onClick={() => setGuestVideo(false)}>Audio only</button>
+        <button className={`btn ${guestVideo ? '' : 'ghost'} btn-sm`} aria-pressed={guestVideo} onClick={() => setGuestVideo((v) => !v)}>{guestVideo ? 'Turn camera off' : 'Turn camera on'}</button>
+        <button className={`btn ${guestVideo ? 'ghost' : ''} btn-sm`} onClick={() => { setGuestVideo(false); setGuestAudio(true); }}>Audio only</button>
+        <button className="btn ghost btn-sm" aria-pressed={guestAudio} onClick={() => setGuestAudio((v) => !v)}>{guestAudio ? 'Turn microphone off' : 'Turn microphone on'}</button>
+        <button className="btn ghost btn-sm" disabled={busy || (!guestAudio && !guestVideo)} onClick={() => setAttempt((n) => n + 1)}>Check devices again</button>
         <button className="btn" disabled={!name.trim()} onClick={onJoin}>Join the call →</button>
       </div>
       <p className="small">Under 13? Only join rooms created by a parent or teacher-approved account.{coach ? ' Reham in the room is an AI coach — her tile says so.' : ''}</p>
@@ -104,6 +125,7 @@ export default function RoomClient({ code, initialName, isHost, video, coach = f
   const [name, setName] = useState(initialName || '');
   const [joined, setJoined] = useState(false);
   const [guestVideo, setGuestVideo] = useState(video);
+  const [guestAudio, setGuestAudio] = useState(true);
 
   if (!CODE_RE.test(code)) {
     return (
@@ -123,6 +145,8 @@ export default function RoomClient({ code, initialName, isHost, video, coach = f
         setName={setName}
         guestVideo={guestVideo}
         setGuestVideo={setGuestVideo}
+        guestAudio={guestAudio}
+        setGuestAudio={setGuestAudio}
         onJoin={() => setJoined(true)}
         coach={coach}
       />
@@ -135,6 +159,7 @@ export default function RoomClient({ code, initialName, isHost, video, coach = f
       name={name.trim() || 'Student'}
       isHost={isHost}
       video={guestVideo}
+      audio={guestAudio}
       coach={coach}
       onLeave={() => { window.location.href = '/'; }}
     />

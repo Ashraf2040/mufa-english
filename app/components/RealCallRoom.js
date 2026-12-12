@@ -49,21 +49,24 @@ function initialsOf(label) {
 
 export function VideoTile({ stream, label, mine, active, small, note, camOff, hand, tileMuted, initials }) {
   const ref = useRef(null);
-  const showVideo = Boolean(stream && !camOff);
+  const [picture, setPicture] = useState(false);
+  const hasVideo = Boolean(stream?.getVideoTracks().some((t) => t.readyState === 'live'));
+  const showVideo = Boolean(hasVideo && !camOff);
+  const attach = Boolean(stream && (!mine || showVideo));
   useEffect(() => {
     const element = ref.current;
-    if (!element || !showVideo) return undefined;
-    // Local previews never need the mic or captured screen audio. Do not
-    // change the original stream used for sending and recording.
+    if (!element || !attach) return undefined;
+    setPicture(false);
+    // Local previews never receive the mic or captured screen audio.
+    // Keep the original stream for sending and recording.
     element.srcObject = mine ? new MediaStream(stream.getVideoTracks()) : stream;
     return () => { element.srcObject = null; };
-  }, [stream, mine, showVideo]);
+  }, [stream, mine, attach]);
   return (
     <figure className="video-tile" style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: showVideo ? '#0b1f1e' : '#f0fdfa', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
-      {showVideo ? (
-        <video ref={ref} autoPlay playsInline muted={mine} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-      ) : (
-        <div className="video-placeholder" aria-label={`${label} — camera off`}>
+      {attach && <video ref={ref} autoPlay playsInline muted={mine} onPlaying={(e) => setPicture(e.currentTarget.videoWidth > 0)} onLoadedData={(e) => setPicture(e.currentTarget.videoWidth > 0)} onEmptied={() => setPicture(false)} style={showVideo ? { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } : { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} aria-hidden={!showVideo} />}
+      {(!showVideo || !picture) && (
+        <div className="video-placeholder" aria-label={`${label} — ${showVideo ? 'waiting for picture' : 'camera off'}`}>
           <div className="initials">{initials || initialsOf(label)}</div>
           {note && <div className="vp-note">{note}</div>}
         </div>
@@ -134,11 +137,13 @@ export function CreateRoomCard({ userName }) {
   );
 }
 
-export default function RealCallRoom({ code, name, isHost, video, coach = false, onLeave }) {
+export default function RealCallRoom({ code, name, isHost, video, audio = true, coach = false, onLeave }) {
   const first = firstName({ name });
   const [attempt, setAttempt] = useState(0);
-  const room = useCallRoom(code, name, { video, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaDenied, peerLinked, turnConfigured } = room;
+  const [wantsCamera, setWantsCamera] = useState(video);
+  const [wantsMic, setWantsMic] = useState(audio);
+  const room = useCallRoom(code, name, { video: wantsCamera, audio: wantsMic, isHost, attempt });
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, turnConfigured } = room;
   // Honest connecting state: if the peer has not connected after 10s,
   // say why and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
@@ -300,10 +305,13 @@ export default function RealCallRoom({ code, name, isHost, video, coach = false,
           <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
         </div>
       )}
-      {mediaDenied && !error && (
+      {(mediaChecking || mediaIssues.audio || mediaIssues.video || (!micTrack && wantsMic) || (!cameraTrack && wantsCamera)) && (
         <div className="notice" role="status">
-          <b>You joined with chat only</b> — your camera/microphone is off or blocked. You can watch, listen and type. Allow the camera/microphone in your browser, then tap Retry to join with video.
-          <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry with camera</button></div>
+          {mediaChecking ? 'Checking your camera and microphone…' : <>
+            {!micTrack && wantsMic && <div><b>Microphone:</b> {mediaIssues.audio || 'No live track. Check the device and try again.'}</div>}
+            {!cameraTrack && wantsCamera && <div><b>Camera:</b> {mediaIssues.video || 'No live track. Check the device and try again.'}</div>}
+            <div className="small">Try enabling the device below to check permission again. This reconnects the call and cannot force a new browser prompt. Stop sharing or recording first.</div>
+          </>}
         </div>
       )}
       {recording.on && (
@@ -341,14 +349,14 @@ export default function RealCallRoom({ code, name, isHost, video, coach = false,
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
-            <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? '' : (mediaDenied ? 'Camera off' : 'Starting…')} />
+            <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={mediaChecking ? 'Checking camera…' : ''} />
             {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} />)}
             {coach && <RehamCoachTile small />}
           </div>
         </div>
       ) : (
         <div className="video-grid">
-          <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={local ? (cameraOff ? 'Camera off' : '') : (mediaDenied ? 'Camera off — you are in chat-only mode' : 'Starting your camera…')} />
+          <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={mediaChecking ? 'Checking camera…' : cameraOff ? 'Camera off' : 'Waiting for camera picture…'} />
           {remotes.map((r) => (
             <div key={r.id}>
               <VideoTile stream={r.stream} label={r.name} active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} note={r.camOff ? 'Camera off' : ''} />
@@ -367,9 +375,16 @@ export default function RealCallRoom({ code, name, isHost, video, coach = false,
 
       {coach && <div className="notice" style={{ marginTop: 10 }}><b>Reham (AI coach):</b> {PROMPTS[promptIdx]} <span className="small">— new prompt every 90 seconds, read aloud with short pauses.</span></div>}
 
+      <p className="small" role="status">{mediaChecking ? 'Checking devices…' : `Microphone: ${!micTrack ? wantsMic ? 'unavailable' : 'off' : muted ? 'muted' : micTrack.muted ? 'interrupted' : activeSpeaker === 'me' ? 'sound detected' : 'on'} · Camera: ${!cameraTrack ? wantsCamera ? 'unavailable' : 'off' : cameraOff ? 'off' : cameraTrack.muted ? 'interrupted' : 'on'}`}</p>
       <div className="call-controls">
-        <button className="btn ghost" onClick={toggleMute} aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}>{muted ? '🔇 Unmute' : '🎤 Mute'}</button>
-        <button className="btn ghost" onClick={toggleCamera} disabled={mediaDenied || !local} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'}>{cameraOff ? '📷 Camera on' : '📷 Camera off'}</button>
+        <button className="btn ghost" disabled={mediaChecking || (!micTrack && (recording.on || isSharingScreen))} onClick={() => {
+          if (micTrack) { setWantsMic(muted); toggleMute(); }
+          else { setWantsMic(true); setAttempt((a) => a + 1); }
+        }} aria-label={micTrack ? muted ? 'Unmute microphone' : 'Mute microphone' : 'Enable microphone and reconnect'}>{micTrack ? muted ? '🔇 Unmute' : '🎤 Mute' : 'Enable mic and reconnect'}</button>
+        <button className="btn ghost" disabled={mediaChecking || (!cameraTrack && (recording.on || isSharingScreen))} onClick={() => {
+          if (cameraTrack) { setWantsCamera(cameraOff); toggleCamera(); }
+          else { setWantsCamera(true); setAttempt((a) => a + 1); }
+        }} aria-label={cameraTrack ? cameraOff ? 'Turn camera on' : 'Turn camera off' : 'Enable camera and reconnect'}>{cameraTrack ? cameraOff ? '📷 Camera on' : '📷 Camera off' : 'Enable camera and reconnect'}</button>
         <button className={`btn ${handRaised ? '' : 'ghost'}`} onClick={toggleHand} aria-label={handRaised ? 'Lower hand' : 'Raise hand'}>{handRaised ? '✋ Lower hand' : '✋ Raise hand'}</button>
         <button className="btn ghost" onClick={onShareScreen} disabled={!screenShareSupported && !isSharingScreen} aria-label="Share screen">
           {isSharingScreen ? '■ Stop sharing' : '🖥️ Share screen'}

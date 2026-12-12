@@ -24,6 +24,7 @@
 //    indicator. The recording file is saved on the recorder's device only.
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { checkCallDevices, pickLiveTrack, stopCapture, watchCallDevices } from './callDevices';
 
 // ICE servers. Google STUN covers open networks, but most mobile data and
 // many home routers sit behind strict (symmetric) NATs, so peer links then
@@ -68,7 +69,7 @@ export function useCallRoom(roomCode, myName, opts) {
   const [chat, setChat] = useState([]);
   const [local, setLocal] = useState(null);
   const [error, setError] = useState(null);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(opts.audio === false);
   const [connected, setConnected] = useState(false);
   // --- Zoom-style state ---
   const [screenRemotes, setScreenRemotes] = useState([]); // [{id, name, stream}]
@@ -79,12 +80,14 @@ export function useCallRoom(roomCode, myName, opts) {
   const [boardLocked, setBoardLocked] = useState(false);
   const [recording, setRecording] = useState({ on: false, by: '', at: 0 });
   const [activeSpeaker, setActiveSpeaker] = useState(null);
-  const [mediaDenied, setMediaDenied] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
+  const [mediaChecking, setMediaChecking] = useState(true);
+  const [mediaIssues, setMediaIssues] = useState({});
+  const [, refreshTracks] = useState(0);
+  const [cameraOff, setCameraOff] = useState(!opts.video);
   const [handRaised, setHandRaised] = useState(false);
   const [hands, setHands] = useState({}); // peerId -> true while their hand is up
   const [peerLinked, setPeerLinked] = useState(false); // true once any peer data channel has opened
-  const stateRef = useRef({ camOff: false, muted: false, hand: false });
+  const stateRef = useRef({ camOff: !opts.video, muted: opts.audio === false, hand: false });
   const peerRef = useRef(null);
   const conns = useRef(new Map());
   const calls = useRef(new Map());
@@ -149,6 +152,19 @@ export function useCallRoom(roomCode, myName, opts) {
     call.on('close', () => drop(call.peer));
     call.on('error', () => drop(call.peer));
   }, [upsert, drop]);
+
+  const callParticipant = useCallback((peerId) => {
+    const peer = peerRef.current;
+    if (!peer || calls.current.has(peerId)) return;
+    try {
+      // Ask to receive both kinds even if I chose audio-only or joined with
+      // both devices off. The empty stream does not open or send any device.
+      const call = peer.call(peerId, localRef.current || new MediaStream(), {
+        constraints: { offerToReceiveAudio: true, offerToReceiveVideo: true },
+      });
+      if (call) wireCall(call);
+    } catch { /* Data channel/chat remain available. */ }
+  }, [wireCall]);
 
   const wireScreenCall = useCallback((call) => {
     screenCalls.current.set(call.peer, call);
@@ -339,9 +355,7 @@ export function useCallRoom(roomCode, myName, opts) {
         if (!conns.current.has(m.id)) {
           try { wireData(peerRef.current.connect(m.id, { reliable: true })); } catch (e) {}
         }
-        if (!calls.current.has(m.id) && localRef.current) {
-          try { wireCall(peerRef.current.call(m.id, localRef.current)); } catch (e) {}
-        }
+        callParticipant(m.id);
         if (myScreenRef.current) callScreenTo(m.id);
       }
     });
@@ -351,25 +365,32 @@ export function useCallRoom(roomCode, myName, opts) {
       // re-dial automatically instead of stranding the guest alone.
       if (!isHostRef.current && c.peer === hostId) hostRedialRef.current?.();
     });
-  }, [opts.isHost, upsert, drop, wireCall, callScreenTo, receiveFileChunk, recording, hostId]);
+  }, [opts.isHost, upsert, drop, callParticipant, callScreenTo, receiveFileChunk, recording, hostId]);
 
   useEffect(() => {
     let dead = false;
+    let unwatch;
+    setLocal(null); setMediaChecking(true); setMediaIssues({});
+    setConnected(false); setError(null); setPeerLinked(false);
+    // Preserve usable devices if the browser refuses one of them.
     (async () => {
-      // Media first, but a denied camera/mic must NOT kill the room:
-      // the peer still connects so the person can watch, listen and chat,
-      // with an honest notice and a Retry once they allow permission.
-      let stream = null;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: opts.video ? { width: 480, height: 360 } : false });
-        if (dead) { stream.getTracks().forEach((t) => t.stop()); return; }
-        localRef.current = stream; setLocal(stream);
-        setMediaDenied(false);
-      } catch (e) {
-        setMediaDenied(true);
-      }
+      const result = await checkCallDevices({ audio: opts.audio !== false, video: opts.video, isCurrent: () => !dead });
+      if (dead || !result) return;
+      const stream = result.stream;
+      localRef.current = stream; setLocal(stream); setMediaIssues(result.issues); setMediaChecking(false);
+      const updateDeviceState = () => {
+        const mic = pickLiveTrack(stream, 'audio');
+        const cam = pickLiveTrack(stream, 'video');
+        const next = { muted: !mic || !mic.enabled, camOff: !cam || !cam.enabled };
+        setMuted(next.muted); setCameraOff(next.camOff); refreshTracks((n) => n + 1);
+        Object.assign(stateRef.current, next);
+        broadcast({ type: 'media', ...next });
+      };
+      updateDeviceState();
+      unwatch = watchCallDevices(stream, updateDeviceState);
       try {
         const { default: PeerCtor } = await import('peerjs');
+        if (dead) return;
         const id = opts.isHost ? `mufa-${roomCode}` : undefined;
         const peer = new PeerCtor(id, { config: { iceServers: ICE } });
         peerRef.current = peer;
@@ -377,7 +398,7 @@ export function useCallRoom(roomCode, myName, opts) {
           if (dead || peer.destroyed || opts.isHost) return;
           if (conns.current.has(hostId)) return;
           try { wireData(peer.connect(hostId, { reliable: true })); } catch (e) {}
-          if (localRef.current) { try { wireCall(peer.call(hostId, localRef.current)); } catch (e) {} }
+          callParticipant(hostId);
         };
         const scheduleRedial = () => {
           if (dead || opts.isHost || redialTimer.current) return;
@@ -411,7 +432,7 @@ export function useCallRoom(roomCode, myName, opts) {
         setError('The call service could not start in this browser. You can still use the chat once others join — or try another browser.');
       }
     })();
-    return () => { dead = true; hostRedialRef.current = null; if (redialTimer.current) { clearTimeout(redialTimer.current); redialTimer.current = null; } leave(); };
+    return () => { dead = true; unwatch?.(); hostRedialRef.current = null; if (redialTimer.current) { clearTimeout(redialTimer.current); redialTimer.current = null; } leave(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, opts.attempt || 0]);
 
@@ -460,15 +481,19 @@ export function useCallRoom(roomCode, myName, opts) {
     setChat((x) => [...x, { from: 'You', text: clean, at: m.at }]);
   };
   const toggleMute = () => {
-    const next = !muted;
-    localRef.current?.getAudioTracks().forEach((t) => { t.enabled = !next; });
+    const track = pickLiveTrack(localRef.current, 'audio');
+    if (!track) return;
+    const next = track.enabled;
+    track.enabled = !next;
     setMuted(next);
     stateRef.current.muted = next;
     broadcast({ type: 'media', muted: next });
   };
   const toggleCamera = () => {
-    const next = !cameraOff;
-    localRef.current?.getVideoTracks().forEach((t) => { t.enabled = !next; });
+    const track = pickLiveTrack(localRef.current, 'video');
+    if (!track) return;
+    const next = track.enabled;
+    track.enabled = !next;
     setCameraOff(next);
     stateRef.current.camOff = next;
     broadcast({ type: 'media', camOff: next });
@@ -491,7 +516,8 @@ export function useCallRoom(roomCode, myName, opts) {
     calls.current.forEach((c) => { try { c.close(); } catch (e) {} });
     conns.current.forEach((c) => { try { c.close(); } catch (e) {} });
     try { peerRef.current?.destroy(); } catch (e) {}
-    localRef.current?.getTracks().forEach((t) => t.stop());
+    stopCapture(localRef.current);
+    localRef.current = null;
     // Clear the connection maps so a Retry (attempt change) starts clean
     // instead of keeping dead connections from the destroyed peer.
     conns.current.clear();
@@ -507,7 +533,7 @@ export function useCallRoom(roomCode, myName, opts) {
     boardStrokes, boardLocked, pushStroke, clearBoard, setBoardLock, openWhiteboard,
     recording, broadcastRecording,
     activeSpeaker,
-    mediaDenied,
+    mediaChecking, mediaIssues, micTrack: pickLiveTrack(local, 'audio'), cameraTrack: pickLiveTrack(local, 'video'),
     peerLinked,
     turnConfigured: TURN_CONFIGURED,
   };
