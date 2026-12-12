@@ -6,6 +6,7 @@ import { INTERVIEW_TYPES, INTERVIEW_DIFFICULTIES } from './data/interviews';
 import { BADGES, earnedBadges, weeklyGoal } from './lib/tokens';
 import { miaReplyFor } from './lib/mia';
 import { firstName, displaySpeaker } from './lib/personalize';
+import { VARIETIES, getVariety, setVariety, varietyOrDefault, audioUrl } from './lib/variety';
 import { cleanText } from './lib/safety';
 import RealCallRoom, { CreateRoomCard } from './components/RealCallRoom';
 import FaceCall from './components/FaceCall';
@@ -179,7 +180,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   const hasSceneAudio = Array.isArray(sceneCues) && sceneCues.length === lesson.script.length;
   const playLine = (i) => {
     stopSpeak();
-    narration.play(`line-${i}`, `/dialogue-audio/${sceneId}.mp3`, {
+    narration.play(`line-${i}`, audioUrl('dialogue-audio', `${sceneId}.mp3`), {
       start: sceneCues[i],
       end: i + 1 < sceneCues.length ? sceneCues[i + 1] : undefined,
     });
@@ -187,7 +188,8 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   const playReading = (line = null) => {
     stopSpeak();
     const item = lesson.script.length === 1 || line === null ? 'all' : line;
-    narration.play(item, `/reading-audio/${lesson.id}${item === 'all' ? '' : `-${item + 1}`}.mp3`);
+    const f = `${lesson.id}${item === 'all' ? '' : `-${item + 1}`}.mp3`;
+    narration.play(item, audioUrl('reading-audio', f));
   };
   const q = lesson.questions[qi];
   function pick(i) {
@@ -299,7 +301,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
   const [dialogue, setDialogue] = useState(null);
   const [letter, setLetter] = useState(PHONICS[0]);
   const letterAudio = useLessonAudio(skill);
-  const hearLetter = (p) => { stopSpeak(); letterAudio.play(p.letter, `/phonics-audio/letter-${p.letter}.mp3`); };
+  const hearLetter = (p) => { stopSpeak(); letterAudio.play(p.letter, audioUrl('phonics-audio', `letter-${p.letter}.mp3`)); };
   const [heard, setHeard] = useState('');
   const [listening, setListening] = useState(false);
   const lessons = lessonsFor(level, skill);
@@ -432,8 +434,10 @@ function HomeTab({ user, progress, goTab, lite3D }) {
   const goal = weeklyGoal(progress);
   const [onboard, setOnboard] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [pickAccent, setPickAccent] = useState(false);
   useEffect(() => {
     try {
+      if (!getVariety()) setPickAccent(true);
       if (window.localStorage.getItem('mufa-onboard') !== '1') setOnboard(0);
       const d = window.localStorage.getItem('mufa-interview-draft');
       if (d) setDraft(JSON.parse(d));
@@ -446,7 +450,20 @@ function HomeTab({ user, progress, goTab, lite3D }) {
   ];
   return (
     <div>
-      {onboard !== null && (
+      {pickAccent && (
+        <div className="card" style={{ borderColor: '#0f766e' }}>
+          <h2>Choose your English</h2>
+          <p className="muted">Which English should Reham and the lessons speak — American or British? You can change this any time from the menu.</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {VARIETIES.map((v) => (
+              <button key={v.id} className="btn" style={{ flex: 1, minWidth: 140, padding: '14px 10px', fontSize: 16 }} onClick={() => { setVariety(v.id); setPickAccent(false); }}>
+                <span style={{ fontSize: 26, display: 'block' }} aria-hidden="true">{v.icon}</span>{v.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {onboard !== null && !pickAccent && (
         <div className="card" style={{ borderColor: '#0f766e' }}>
           <h2>Welcome! Step {onboard + 1} of 3 — {ONBOARD[onboard].t}</h2>
           <p className="muted">{ONBOARD[onboard].d}</p>
@@ -544,7 +561,7 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
   const st = PRON_STAGES[stage - 1];
   const best = progress?.pronStages || {};
   const coachAudio = useLessonAudio('coach');
-  const playCoach = (item, name) => { stopSpeak(); coachAudio.play(item, `/coach-audio/${name}.mp3`); };
+  const playCoach = (item, name) => { stopSpeak(); coachAudio.play(item, audioUrl('coach-audio', `${name}.mp3`)); };
   function record(setText) {
     coachAudio.stop();
     const r = getRecognizer();
@@ -1502,6 +1519,7 @@ export default function Home() {
   const [ttsError, setTtsError] = useState('');
   const [lite3D, setLite3D] = useState(false);
   const [dark, setDark] = useState(false);
+  const [accent, setAccent] = useState(null);
   const [installEvt, setInstallEvt] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [miaCaption, setMiaCaption] = useState('');
@@ -1599,6 +1617,7 @@ export default function Home() {
               <div className="topbar-menu-user"><b>{user.name}</b><span>{user.email}</span></div>
               <button role="menuitem" onClick={() => { toggleTheme(); setMenuOpen(false); }}>{dark ? '☀️ Light mode' : '🌙 Dark mode'}</button>
               <button role="menuitem" onClick={() => { toggleLite3D(); setMenuOpen(false); }}>{lite3D ? '✨ Use 3D mode' : '🪶 Lite mode'}</button>
+              <button role="menuitem" onClick={() => { const next = (accent || varietyOrDefault()) === 'british' ? 'american' : 'british'; setVariety(next); setAccent(next); setMenuOpen(false); }}>🔊 App voice: {(accent || varietyOrDefault()) === 'british' ? '🇬🇧 British' : '🇺🇸 American'}</button>
               {installEvt && <button role="menuitem" onClick={() => { installEvt.prompt(); setInstallEvt(null); setMenuOpen(false); }}>⬇ Install app</button>}
               <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>⇄ Switch account</button>
               <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>Sign out</button>

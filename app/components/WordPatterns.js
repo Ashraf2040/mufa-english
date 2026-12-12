@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PATTERNS, SYLLABLES, VOWELS } from '../data/wordPatterns';
 import { getQuiz } from '../data/quickChecks';
 import { stopSpeak } from '../lib/speech';
+import { audioUrl } from '../lib/variety';
 import { useLessonAudio } from '../lib/useLessonAudio';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
@@ -13,7 +14,7 @@ export default function WordPatterns({ checks, refresh, speakBest = {} }) {
   const [sel, setSel] = useState(null);
   const best = (k) => checks[k];
   const wordsAudio = useLessonAudio(sel);
-  const hear = () => { stopSpeak(); wordsAudio.play('words', `/phonics-audio/pattern-${sel}.mp3`); };
+  const hear = () => { stopSpeak(); wordsAudio.play('words', audioUrl('phonics-audio', `pattern-${sel}.mp3`)); };
   if (sel) {
     const isV = sel === 'vowels';
     const p = isV ? null : PATTERNS.find((x) => x.id === sel);

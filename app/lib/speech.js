@@ -1,5 +1,6 @@
 // ONE place to tune Reham's voice. Browser voices: rate 1 = normal speed.
 export const VOICE = { rate: 0.78, firstRate: 0.72, pitch: 0.95 };
+import { varietyOrDefault, varietyLang, audioUrl } from './variety';
 const PREFER_FEMALE = /samantha|karen|moira|tessa|serena|zira|aria|jenny|google (us|uk) english female|female/i;
 // Real lip-sync video clips of Reham (public/clips) for the FIXED lines
 // (welcome, closing, first teaching questions, call greeting). One shared
@@ -66,10 +67,11 @@ let manifest = null, manifestTried = false, rec = null;
 function loadManifest() {
   if (manifestTried || typeof window === 'undefined') return;
   manifestTried = true;
-  fetch('/voice/manifest.json').then((r) => (r.ok ? r.json() : [])).then((m) => {
+  const apply = (m) => {
     manifest = { exact: new Map(), pats: [] };
     m.forEach((e) => { if (e.k) manifest.exact.set(e.k, e.f); else manifest.pats.push([new RegExp(e.re), e.f]); });
-  }).catch(() => { manifest = null; });
+  };
+  fetch(audioUrl('voice', 'manifest.json')).then((r) => (r.ok ? r.json() : [])).then(apply).catch(() => { manifest = null; });
 }
 if (typeof window !== 'undefined') setTimeout(() => { loadManifest(); loadClips(); }, 0);
 function recFor(text) {
@@ -90,7 +92,7 @@ function playRecording(file, text, onEnd, run) {
       miaSpeakingEvent(false); speakSynth(text, onEnd, run);
     };
     rec.onerror = fallback;
-    rec.src = '/voice/' + file;
+    rec.src = audioUrl('voice', file);
     const pr = rec.play();
     miaSpeakingEvent(true, text);
     if (pr && pr.catch) pr.catch(fallback);
@@ -122,7 +124,13 @@ export function listEnglishVoices() {
 // Reham's voice, picked from an already-loaded list (same preference as speak()).
 export function pickRehamVoice(vs) {
   const en = (vs || []).filter(isEnVoice);
-  return en.find((v) => PREFER_FEMALE.test(v.name || '') && /en[-_](US|GB)/i.test(v.lang)) || en.find((v) => /en[-_]US/i.test(v.lang)) || en.find((v) => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+  const lang = varietyLang();
+  const chosen = new RegExp('^' + lang.replace('-', '[-_]') + '$', 'i');
+  return en.find((v) => PREFER_FEMALE.test(v.name || '') && chosen.test(v.lang))
+    || en.find((v) => PREFER_FEMALE.test(v.name || '') && /en[-_](US|GB)/i.test(v.lang))
+    || en.find((v) => chosen.test(v.lang))
+    || en.find((v) => /en[-_](US|GB)/i.test(v.lang))
+    || en[0] || null;
 }
 // A second, different English voice for the other speaker — a male voice
 // when the device has one, otherwise any other English voice. Null when
@@ -190,7 +198,7 @@ export function speak(text, onEnd) {
     finished = true; onEnd?.(played);
   };
   loadManifest(); loadClips();
-  const cf = clipFor(text);
+  const cf = varietyOrDefault() === 'american' ? clipFor(text) : null;
   if (cf && playClip(cf, text, finish, run)) return true;
   return playRec(text, finish, run);
 }
@@ -252,7 +260,7 @@ export function getRecognizer() {
   if (!SR) return null;
   try {
     const r = new SR();
-    r.lang = 'en-US';
+    r.lang = varietyLang();
     r.interimResults = false;
     r.maxAlternatives = 1;
     return r;

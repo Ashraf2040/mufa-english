@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { SOUNDS, GROUPS, COURSE_VIDEO, soundName } from '../data/phonics44';
 import { mouthSvg } from '../lib/mouthSvg';
 import { stopSpeak } from '../lib/speech';
+import { audioUrl } from '../lib/variety';
 import { useLessonAudio } from '../lib/useLessonAudio';
 import QuickCheck from './QuickCheck';
 import SpeakPractice from './SpeakPractice';
@@ -68,7 +69,7 @@ export default function PhonicsTab({ user, progress, refresh }) {
           <h3 style={{ margin: '12px 0 4px' }}>Practice words</h3>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {cur.words.map((w) => <span key={w} className="pill" style={{ background: 'var(--tint)', border: '1px solid var(--tealline)', borderRadius: 999, padding: '6px 14px', fontWeight: 700 }}>{w}</span>)}
-            <button className="btn btn-sm" onClick={() => { stopSpeak(); wordsAudio.play('words', `/phonics-audio/sound-${i + 1}.mp3`); }}>{wordsAudio.label('words', '🔊 Hear the words')}</button>
+            <button className="btn btn-sm" onClick={() => { stopSpeak(); wordsAudio.play('words', audioUrl('phonics-audio', `sound-${i + 1}.mp3`)); }}>{wordsAudio.label('words', '🔊 Hear the words')}</button>
             <audio ref={wordsAudio.audio} preload="none" />
           </div>
           {wordsAudio.error && <p className="error" role="alert">{wordsAudio.error}</p>}

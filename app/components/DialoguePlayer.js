@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from 'react';
 import { listEnglishVoices, pickRehamVoice, pickSecondVoice, speakLine, stopSpeak } from '../lib/speech';
 import { displaySpeaker } from '../lib/personalize';
 import dialogueAudio from '../data/dialogueAudio.json';
+import dialogueAudioUs from '../data/dialogueAudioUs.json';
+import { varietyOrDefault, audioUrl } from '../lib/variety';
 import { stopLessonAudio } from '../lib/useLessonAudio';
 
 // Dialogue Player: plays a conversation line by line with TWO voices,
@@ -15,8 +17,13 @@ export default function DialoguePlayer({ title, task, lines, first, onClose, sce
   const safeLines = Array.isArray(lines) ? lines.filter((l) => l && l.text) : [];
   const linesRef = useRef(safeLines);
   linesRef.current = safeLines;
-  const sceneCues = dialogueAudio[sceneId];
-  const recorded = !!safeLines.length && sceneCues?.length === safeLines.length;
+  const gbCues = dialogueAudio[sceneId]?.length === safeLines.length ? dialogueAudio[sceneId] : null;
+  const usCues = dialogueAudioUs[sceneId]?.length === safeLines.length ? dialogueAudioUs[sceneId] : null;
+  const preferUs = varietyOrDefault() === 'american';
+  // Only the chosen variety's recording is used; never the opposite accent.
+  const sceneCues = preferUs ? usCues : gbCues;
+  const recorded = !!safeLines.length && !!sceneCues;
+  const sceneVariety = preferUs ? 'American' : 'British';
   const audio = useRef(null);
   const [voices, setVoices] = useState(null); // { a, b, twoVoices } once loaded
   const [audioErr, setAudioErr] = useState('');
@@ -181,11 +188,11 @@ export default function DialoguePlayer({ title, task, lines, first, onClose, sce
           <button className="btn ghost btn-sm" onClick={close} aria-label="Close dialogue player" style={{ minHeight: 44, minWidth: 44 }}>✕</button>
         </div>
         {recorded && <>
-          <audio ref={audio} src={`/dialogue-audio/${sceneId}.mp3`} preload="none" onTimeUpdate={useRecordedTime} onEnded={() => {
+          <audio ref={audio} src={audioUrl('dialogue-audio', `${sceneId}.mp3`)} preload="none" onTimeUpdate={useRecordedTime} onEnded={() => {
             if (!playingRef.current) return;
             playingRef.current = false; setPlaying(false); setFinished(true);
           }} />
-          <p className="small">Two recorded synthetic English voices.</p>
+          <p className="small">Two recorded synthetic {sceneVariety} English voices.</p>
         </>}
         {audioErr && <div className="error" role="alert">🔇 {audioErr}</div>}
         {voices && (

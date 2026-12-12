@@ -3,6 +3,7 @@ import { useState, useRef } from 'react';
 import { getRecognizer, srSupported, stopSpeak } from '../lib/speech';
 import { useLessonAudio, stopLessonAudio } from '../lib/useLessonAudio';
 import { scoreHeard, letterMarks } from '../lib/speakScore';
+import { audioUrl } from '../lib/variety';
 
 // Say-it practice: recognition-based and approximate. The server re-scores what the browser heard.
 export default function SpeakPractice({ kind, id, title, words, tip, best, refresh, audioKey }) {
@@ -12,7 +13,7 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
   const recRef = useRef(null);
   const supported = srSupported();
   const wordAudio = useLessonAudio(audioKey);
-  const hear = (i) => { stopSpeak(); wordAudio.play(i, `/phonics-audio/${audioKey}-${i + 1}.mp3`); };
+  const hear = (i) => { stopSpeak(); wordAudio.play(i, audioUrl('phonics-audio', `${audioKey}-${i + 1}.mp3`)); };
   const listen = (w) => {
     setMsg(''); stopLessonAudio(); stopSpeak();
     const r = getRecognizer();

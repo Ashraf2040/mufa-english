@@ -58,7 +58,7 @@ export function useLessonAudio(scope) {
     const fail = () => {
       if (token !== request.current) return;
       stop();
-      setError('Audio could not play. Check your connection, then tap Listen again.');
+      setError('This recording is not available in the chosen English variety yet. Check your connection, or switch variety in the menu.');
     };
     try {
       player.src = src;
