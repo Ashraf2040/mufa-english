@@ -12,7 +12,7 @@ The Listening tracks are shorter than on the real test and use synthetic speaker
 
 The IELTS flow does not make progress writes or upload learner responses. Drafts and test scores are session memory only. Microphone recording is optional and uses MediaRecorder and local object URLs, not SpeechRecognition. Tracks stop on leaving the view, and recordings are not persisted.
 
-To regenerate the local synthetic Listening assets, run `node scripts/generate-ielts-audio.mjs` with Python 3, FFmpeg and the Festival Lite (CMU) runtime and voices installed. No third-party runtime files are distributed by this feature. To verify the objectives and reference boundaries, run `node scripts/verify-ielts.mjs` (Node 22.15+).
+To regenerate the natural synthetic Listening assets, run `python scripts/render-ielts-natural.py /path/to/en_GB-vctk-medium.onnx /path/to/empty-staging` with pinned Piper TTS 1.9.1, Node 22, and FFmpeg, then review and copy only the MP3 files. The original Festival Lite render remains available for comparison. See `public/ielts-audio/VOICE.txt` for attribution. No third-party runtime files are distributed by this feature. To verify the objectives and reference boundaries, run `node scripts/verify-ielts.mjs` (Node 22.15+).
 
 ## Reviewer-assisted scoring
 
