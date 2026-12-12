@@ -694,6 +694,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const [topic, setTopic] = useState(LIVE_TOPICS[0]);
   const [inCall, setInCall] = useState(false);
   const [micOn, setMicOn] = useState(true);
+  const [handsFree, setHandsFree] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [turn, setTurn] = useState(0);
   const [chat, setChat] = useState([]);
@@ -708,6 +709,77 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
   const callRecRef = useRef(null);
   const callReplyTimer = useRef(null);
   const callWatchTimer = useRef(null);
+  const faceTurnRef = useRef({ active: false, allowed: false, mic: true, auto: false, prompt: false, promptId: 0 });
+  const promptTimerRef = useRef(null);
+  function closeFaceTurn() {
+    const turnState = faceTurnRef.current;
+    turnState.active = false; turnState.auto = false;
+    turnState.prompt = false; turnState.promptId++;
+    clearTimeout(promptTimerRef.current);
+  }
+  function pauseHandsFree() {
+    faceTurnRef.current.auto = false;
+    setHandsFree(false);
+  }
+  function invalidateFacePrompt() {
+    const state = faceTurnRef.current;
+    state.prompt = false; state.promptId++;
+    clearTimeout(promptTimerRef.current);
+  }
+  function speakFacePrompt(text) {
+    const state = faceTurnRef.current;
+    invalidateFacePrompt();
+    const token = state.promptId;
+    if (isMuted()) { pauseHandsFree(); setCallNote('Tap SPEAK to reply.'); return; }
+    stopCallMic(); setSpeaking(false);
+    state.prompt = true;
+    function complete(played) {
+      if (!state.active || state.promptId !== token || !state.prompt) return;
+      invalidateFacePrompt();
+      if (played && state.auto && state.mic) speakInCall(true);
+      else if (state.auto && state.mic) {
+        pauseHandsFree();
+        setCallNote('Reham’s audio did not finish normally. Tap SPEAK to reply.');
+      }
+    }
+    promptTimerRef.current = setTimeout(() => {
+      if (!state.active || state.promptId !== token) return;
+      stopSpeak(); complete(false);
+    }, Math.max(9000, 4000 + text.trim().split(/\s+/).length * 850));
+    try { sayReham(text, complete); } catch { complete(false); }
+  }
+  function toggleHandsFree() {
+    const state = faceTurnRef.current;
+    if (!state.active || !state.allowed || !state.mic || isMuted()) return;
+    if (state.auto) {
+      pauseHandsFree(); stopCallMic(); setSpeaking(false);
+      setCallNote('Hands-free paused. Tap SPEAK to reply.');
+      return;
+    }
+    state.auto = true; setHandsFree(true);
+    if (state.prompt) setCallNote('Hands-free is on. Wait for Listening after Reham finishes.');
+    else speakInCall(false);
+  }
+  function toggleCallMic() {
+    const state = faceTurnRef.current;
+    state.mic = !state.mic; setMicOn(state.mic);
+    if (!state.mic) {
+      pauseHandsFree(); stopCallMic(); setSpeaking(false); setCallNote('Microphone off.');
+    } else setCallNote('');
+  }
+  function joinCall(automatic) {
+    const state = faceTurnRef.current;
+    closeFaceTurn(); setHandsFree(false);
+    state.active = true; state.allowed = !group; state.mic = automatic || micOn;
+    state.auto = !!(automatic && !group);
+    setHandsFree(state.auto); setMicOn(state.mic);
+    setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null);
+    unlockSpeech();
+    setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]);
+    if (group) sayReham(`Welcome, ${first}! Our topic is ${topic}. Take turns, speak clearly, and have fun!`);
+    else speakFacePrompt("Hi, I'm Reham, your English coach. It's so nice to see you. What would you like to talk about today?");
+  }
+
   function stopCallMic() {
     clearTimeout(callWatchTimer.current);
     const r = callRecRef.current;
@@ -716,9 +788,18 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     r.onstart = r.onresult = r.onerror = r.onend = null;
     try { r.abort(); } catch {}
   }
-  useEffect(() => () => {
-    clearTimeout(callReplyTimer.current);
-    stopCallMic();
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden || !faceTurnRef.current.active) return;
+      invalidateFacePrompt(); pauseHandsFree(); stopCallMic(); stopSpeak();
+      clearTimeout(callReplyTimer.current); setSpeaking(false);
+      setCallNote('Microphone paused. Tap SPEAK to reply.');
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      closeFaceTurn(); clearTimeout(callReplyTimer.current); stopCallMic();
+    };
   }, []);
   function queueCallReply(text) {
     clearTimeout(callReplyTimer.current);
@@ -762,11 +843,13 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     const reply = miaReplyFor(text, prevReplyRef.current, first);
     prevReplyRef.current = reply;
     setChat((c) => [...c, { who: 'Reham', text: reply }]);
-    sayReham(reply);
+    if (faceTurnRef.current.allowed) speakFacePrompt(reply);
+    else sayReham(reply);
   }
   function sendChatLine() {
     unlockSpeech();
     if (!chatText.trim()) return;
+    stopCallMic(); setSpeaking(false);
     const filtered = cleanText(chatText);
     if (filtered.flagged) setCallNote('Some words were replaced with *** to keep the chat kind and safe. Personal details (phone, email, links) are never shared here.');
     const text = filtered.text;
@@ -776,17 +859,24 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     if (!a.gibberish) applyAssessment(a, false);
     queueCallReply(text);
   }
-  function speakInCall() {
-    if (!micOn || callRecRef.current) return;
+  function speakInCall(automatic = false) {
+    const state = faceTurnRef.current;
+    if (!state.active || !state.mic || callRecRef.current || (automatic && (!state.auto || state.prompt || document.hidden))) return;
+    if (!automatic) invalidateFacePrompt();
     clearTimeout(callReplyTimer.current);
     stopSpeak(); stopLessonAudio();
     const r = getRecognizer();
-    if (!r) { setCallNote('Voice recognition is unavailable here. You can type in the call chat.'); return; }
+    if (!r) { pauseHandsFree(); setCallNote('Voice recognition is unavailable here. You can type in the call chat.'); return; }
     callRecRef.current = r;
     setSpeaking(true);
     setCallNote('Opening the microphone…');
     let gotAnswer = false;
-    r.onstart = () => { if (callRecRef.current === r) setCallNote('Your turn: listening now.'); };
+    r.onstart = () => {
+      if (callRecRef.current !== r) return;
+      clearTimeout(callWatchTimer.current);
+      setCallNote('Your turn: listening now.');
+      callWatchTimer.current = setTimeout(() => finish('Listening ended. Tap SPEAK to retry, or type in the chat.'), 45000);
+    };
     r.onresult = (e) => {
       if (callRecRef.current !== r || gotAnswer) return;
       const result = e.results[e.resultIndex ?? 0];
@@ -804,13 +894,16 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     const finish = (message) => {
       if (callRecRef.current !== r) return;
       stopCallMic(); setSpeaking(false);
-      if (message && !gotAnswer) setCallNote(message);
+      if (message && !gotAnswer) {
+        pauseHandsFree();
+        setCallNote(automatic ? 'Hands-free paused. ' + message + (message.includes('SPEAK') ? '' : ' Tap SPEAK to retry.') : message);
+      }
       if (gotAnswer) queueCallReply(heardText);
     };
     let heardText = '';
     r.onerror = (e) => finish(speechInputMessage(e.error));
     r.onend = () => finish('No answer came through. Tap SPEAK to retry, or type in the chat.');
-    callWatchTimer.current = setTimeout(() => finish('Listening ended. Tap SPEAK to retry, or type in the chat.'), 45000);
+    callWatchTimer.current = setTimeout(() => finish('The microphone did not open. Tap SPEAK to retry, or type in the chat.'), 8000);
     try { r.start(); } catch { finish('The browser could not start listening. Tap SPEAK to retry, or type in the chat.'); }
   }
   async function finishTalk(answeredOverride) {
@@ -824,6 +917,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     } catch (e) {}
   }
   async function endCall() {
+    closeFaceTurn(); setHandsFree(false);
     clearTimeout(callReplyTimer.current); stopCallMic(); stopSpeak();
     if (!meters) {
       setInCall(false); setSpeaking(false);
@@ -950,7 +1044,15 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             <select className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
               {LIVE_TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
-            <button className="btn coral block" onClick={() => { setInCall(true); setMeters(null); setCallPosted(false); setCallNote(''); setCallResult(null); unlockSpeech(); setChat([{ who: 'Reham', text: `Welcome, ${first}, to the Live Call! Our topic is: "${topic}". I will host — take turns, speak clearly, and have fun!` }]); sayReham(group ? `Welcome, ${first}! Our topic is ${topic}. Take turns, speak clearly, and have fun!` : "Hi, I'm Reham, your English coach. It's so nice to see you. What would you like to talk about today?"); }}>📞 Join the call with Reham</button>
+            {group ? (
+              <button className="btn coral block" onClick={() => joinCall(false)}>📞 Join the call with Reham</button>
+            ) : (
+              <>
+                <button className="btn coral block" onClick={() => joinCall(true)}>📞 Join hands-free with Reham</button>
+                <p className="small">Joining hands-free enables the microphone after Reham finishes speaking. Your browser may ask you to allow it. You can pause hands-free at any time.</p>
+                <button className="btn ghost btn-sm" onClick={() => joinCall(false)}>Join with manual SPEAK instead</button>
+              </>
+            )}
           </>
         )}
         {inCall && (
@@ -970,14 +1072,20 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
               <FaceCallWithSignal listening={callNote === 'Your turn: listening now.'} lite={lite3D} />
             )}
             <div className="center" style={{ margin: '16px 0' }}>
-              <button className={`speak-btn ${speaking ? 'on' : ''}`} disabled={!micOn || speaking} onClick={speakInCall}>
+              <button className={`speak-btn ${speaking ? 'on' : ''}`} disabled={!micOn || speaking} onClick={() => speakInCall(false)}>
                 {speaking ? (callNote === 'Your turn: listening now.' ? '● LISTENING' : '● OPENING') : 'SPEAK'}
               </button>
-              <p className="small">Tap SPEAK and talk — Reham listens with your microphone and assesses what she hears. Turn {turn + 1}: {['Introduce yourself in 30 seconds.', 'Say one thing you love about the topic.', 'Ask someone a question about the topic.', 'Give your opinion — agree or disagree, with a reason.'][turn % 4]}</p>
+              <p className="small">{handsFree ? 'Talk when Listening appears. Reham opens the mic after she finishes.' : 'Tap SPEAK and talk. Reham listens and assesses what she hears.'} Turn {turn + 1}: {['Introduce yourself in 30 seconds.', 'Say one thing you love about the topic.', 'Ask someone a question about the topic.', 'Give your opinion — agree or disagree, with a reason.'][turn % 4]}</p>
               <button className="btn soft btn-sm" onClick={() => setTurn((t) => t + 1)}>Next turn →</button>{' '}
-              <button className="btn ghost btn-sm" onClick={() => { if (micOn) { stopCallMic(); setSpeaking(false); setCallNote('Microphone off.'); } else setCallNote(''); setMicOn(!micOn); }}>{micOn ? '🎤 Mic on' : '🔇 Mic off'}</button>{' '}<button className="btn ghost btn-sm" onClick={() => { unlockSpeech(); setMuted(!isMuted()); setVoiceMuted(isMuted()); }}>{voiceMuted ? '🔇 Reham voice off' : '🔊 Reham voice on'}</button>
+              <button className="btn ghost btn-sm" onClick={toggleCallMic}>{micOn ? '🎤 Mic on' : '🔇 Mic off'}</button>{' '}<button className="btn ghost btn-sm" onClick={() => { unlockSpeech(); const next = !isMuted(); if (next) { invalidateFacePrompt(); pauseHandsFree(); setCallNote('Reham’s voice is off. Tap SPEAK to reply.'); } setMuted(next); setVoiceMuted(next); }}>{voiceMuted ? '🔇 Reham voice off' : '🔊 Reham voice on'}</button>
             </div>
-            {callNote && <div className="notice">{callNote}</div>}
+            {!group && <div className="center" style={{ marginBottom: 12 }}>
+              <button className="btn soft btn-sm" type="button" aria-pressed={handsFree} disabled={!micOn || voiceMuted} onClick={toggleHandsFree}>
+                {handsFree ? 'Turn hands-free off' : 'Turn hands-free on'}
+              </button>
+              <p className="small">Hands-free opens the microphone after Reham finishes each prompt in this call. You can turn it off and use SPEAK instead.</p>
+            </div>}
+            {callNote && <div className="notice" role="status">{callNote}</div>}
             <h3>Live feedback — background monitoring</h3>
             {!meters ? (
               <p className="muted">No scores yet — speak into the microphone or type in the chat below, and Reham&apos;s monitoring will appear here once she has heard real English from you.</p>

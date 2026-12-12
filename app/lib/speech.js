@@ -180,14 +180,14 @@ export function unlockSpeech() {
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
 }
 // Reham's chat replies: spoken unless muted (also drives the speaking animation).
-export function sayReham(text) { if (isMuted()) return false; return speak(text); }
+export function sayReham(text, onEnd) { if (isMuted()) return false; return speak(text, onEnd); }
 export function speak(text, onEnd) {
   stopSpeak();
   const run = speechRun;
   let finished = false;
-  const finish = () => {
+  const finish = (played = true) => {
     if (run !== speechRun || finished) return;
-    finished = true; onEnd?.();
+    finished = true; onEnd?.(played);
   };
   loadManifest(); loadClips();
   const cf = clipFor(text);
@@ -197,7 +197,7 @@ export function speak(text, onEnd) {
 function speakSynth(text, onEnd, run) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     ttsError('Audio is not supported in this browser, so I cannot read aloud.');
-    if (onEnd) setTimeout(onEnd, 0);
+    if (onEnd) setTimeout(() => onEnd(false), 0);
     return false;
   }
   const doSpeak = () => {
@@ -206,7 +206,7 @@ function speakSynth(text, onEnd, run) {
     if (!voice) {
       ttsError('No English voice was found on this device, so audio cannot play. Try another browser (Chrome works best) or check your device language settings.');
       miaSpeakingEvent(false);
-      if (onEnd) setTimeout(onEnd, 0);
+      if (onEnd) setTimeout(() => onEnd(false), 0);
       return false;
     }
     const u = new SpeechSynthesisUtterance(text);
@@ -216,7 +216,7 @@ function speakSynth(text, onEnd, run) {
     u.pitch = VOICE.pitch;
     spokeOnce = true;
     u.onend = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(); } };
-    u.onerror = u.onend;
+    u.onerror = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(false); } };
     u.onboundary = (e) => { if (run === speechRun && typeof e.charIndex === 'number') miaSpeakingEvent(true, text, e.charIndex); };
     window.speechSynthesis.speak(u);
     miaSpeakingEvent(true, text);
