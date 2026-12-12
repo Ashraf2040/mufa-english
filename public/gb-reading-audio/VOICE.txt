@@ -1,0 +1,15 @@
+British English MP3s synthesized offline for MUFA English, paced with
+pauses and loudness-normalized. No engine, weights, corpus recordings or user
+data are distributed here.
+
+Model: retrained Piper en_GB-vctk-medium, revision
+5e5cbfd83ff2692b1220d72e3effc4a4a62c6dd7, fine-tuned from hifi_tts_92.
+https://huggingface.co/rhasspy/piper-voices/tree/5e5cbfd83ff2692b1220d72e3effc4a4a62c6dd7/en/en_GB/vctk/medium
+
+Voice training sources (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/):
+* Junichi Yamagishi, Christophe Veaux and Kirsten MacDonald (2019), CSTR VCTK
+  Corpus: English Multi-speaker Corpus for CSTR Voice Cloning Toolkit (v0.92),
+  CSTR, University of Edinburgh. https://doi.org/10.7488/ds/2645
+* NVIDIA, Hi-Fi Multi-Speaker English TTS Dataset, Bakhturina, Lavrukhin,
+  Ginsburg and Zhang (2021); base voice uses reader 92, Cori Samuel.
+  https://www.openslr.org/109/
