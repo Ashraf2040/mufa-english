@@ -1,0 +1,21 @@
+// Versioned, exact path allowlist. No arbitrary Blob path may come from clients.
+export const ieltsAssetTypes = Object.freeze(Object.assign(Object.create(null), {
+  'speaking-worker.mjs': 'application/javascript; charset=utf-8',
+  'feedback.mjs': 'application/javascript; charset=utf-8',
+  'models/TeXlyre/grammar-t5-small-onnx/config.json': 'application/json',
+  'models/TeXlyre/grammar-t5-small-onnx/generation_config.json': 'application/json',
+  'models/TeXlyre/grammar-t5-small-onnx/onnx/decoder_model_merged_quantized.onnx': 'application/octet-stream',
+  'models/TeXlyre/grammar-t5-small-onnx/onnx/encoder_model_quantized.onnx': 'application/octet-stream',
+  'models/TeXlyre/grammar-t5-small-onnx/tokenizer.json': 'application/json',
+  'models/TeXlyre/grammar-t5-small-onnx/tokenizer_config.json': 'application/json',
+  'models/Xenova/whisper-tiny.en/config.json': 'application/json',
+  'models/Xenova/whisper-tiny.en/generation_config.json': 'application/json',
+  'models/Xenova/whisper-tiny.en/onnx/decoder_model_merged_quantized.onnx': 'application/octet-stream',
+  'models/Xenova/whisper-tiny.en/onnx/encoder_model_quantized.onnx': 'application/octet-stream',
+  'models/Xenova/whisper-tiny.en/preprocessor_config.json': 'application/json',
+  'models/Xenova/whisper-tiny.en/tokenizer.json': 'application/json',
+  'models/Xenova/whisper-tiny.en/tokenizer_config.json': 'application/json',
+  'runtime/ort-wasm-simd-threaded.jsep.mjs': 'application/javascript; charset=utf-8',
+  'runtime/ort-wasm-simd-threaded.jsep.wasm': 'application/wasm',
+  'runtime/transformers.min.js': 'application/javascript; charset=utf-8',
+}));
