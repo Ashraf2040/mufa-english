@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { IELTS_SPEAKING as bank } from '../../data/ieltsSpeaking';
 import { Countdown } from './shared';
+import SpeakingAiPanel from './SpeakingAiPanel';
 
 const prompts = [
   ...bank.part1.questions.map(q=>({...q,part:1})),
@@ -9,7 +10,7 @@ const prompts = [
   {...bank.part2.followUp, part:2},
   ...bank.part3.questions.map(q=>({...q,part:3})),
 ];
-export default function SpeakingSection({mode,onComplete,onExit}) {
+export default function SpeakingSection({mode,onComplete,onExit,aiEnabled}) {
   const mock=mode==='mock';
   const [i,setI]=useState(0), [phase,setPhase]=useState('idle'), [error,setError]=useState('');
   const [results,setResults]=useState({}), [review,setReview]=useState(false);
@@ -47,13 +48,14 @@ export default function SpeakingSection({mode,onComplete,onExit}) {
     } catch {if(session.current===item){dispose(); setPhase('idle');setError('Microphone unavailable. Check permission or answer aloud without recording.');}}
   }
   function stop(){const rec=session.current?.rec;if(rec?.state==='recording'){setPhase('stopping');rec.stop();}}
-  function next(){dispose();setPhase('idle');setError('');window.scrollTo(0,0); if(i+1<prompts.length)setI(i+1);else if(mock) onComplete(prompts.flatMap(q=>results[q.id]?[{label:q.q,blob:results[q.id].blob}]:[]));else setReview(true);}
-  if(review) return <div className="card"><h2>Speaking practice review</h2><p>Listen to your answer and check: did you extend it with reasons or examples? Were your words and sentences clear? Listen for pauses, stress and intelligibility. MUFA does not grade these criteria.</p>{prompts.filter(q=>results[q.id]).map(q=><div key={q.id}><p>{q.q}</p><audio controls src={results[q.id].url} /></div>)}<button className="btn block" onClick={onExit}>Back to IELTS Preparation</button></div>;
+  const recordings = prompts.flatMap(q => results[q.id] ? [{id:q.id,label:q.q,blob:results[q.id].blob}] : []);
+  function next(){dispose();setPhase('idle');setError('');window.scrollTo(0,0); if(i+1<prompts.length)setI(i+1);else if(mock) onComplete(recordings);else setReview(true);}
+  if(review) return <><div className="card"><h2>Speaking practice review</h2><p>Listen to your answer and check: did you extend it with reasons or examples? Were your words and sentences clear? Listen for pauses, stress and intelligibility. {aiEnabled ? 'The AI check below does not grade IELTS criteria.' : 'MUFA does not grade these criteria.'}</p>{prompts.filter(q=>results[q.id]).map(q=><div key={q.id}><p>{q.q}</p><audio controls src={results[q.id].url} /></div>)}</div>{aiEnabled && <SpeakingAiPanel recordings={recordings}/>}<button className="btn block" onClick={onExit}>Back to IELTS Preparation</button></>;
   const busy=['opening','record','stopping'].includes(phase);
   return <div className="card">
     <h3>Speaking: Part {prompt.part} of 3</h3><div className="small">Prompt {i+1} of {prompts.length}</div>
     <p><strong>{prompt.q}</strong></p>{prompt.points && <ul>{prompt.points.map(p=><li key={p}>{p}</li>)}</ul>}
-    <p className="muted">Speak out loud. Recording is optional for playback on this screen; it is never uploaded or saved, and is available to a reviewer on this device until you leave. MUFA does not grade pronunciation or speaking fluency.</p>
+    <p className="muted">Speak out loud. Record only if you want playback{aiEnabled ? ' or optional AI feedback' : ''}. Recordings are never uploaded or saved. If a child is practising, ask a parent before recording.</p>
     {prompt.points && <button className="btn ghost btn-sm" disabled={phase!=='idle'} onClick={()=>setPhase('prep')}>Start 1-minute preparation</button>}
     {phase==='prep' && <Countdown seconds={60} active onEnd={()=>setPhase('idle')} />}
     {phase==='record' && <><Countdown seconds={prompt.points?120:90} active onEnd={stop}/><button className="btn btn-sm" onClick={stop}>Stop recording</button></>}
