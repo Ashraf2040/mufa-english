@@ -1,0 +1,3 @@
+{
+  "buildCommand": "node scripts/seed-ielts-preview.mjs && npm run build"
+}
