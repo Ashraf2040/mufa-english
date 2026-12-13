@@ -8,3 +8,9 @@ out
 .DS_Store
 *.jks
 *.keystore
+
+# Model/runtime files are pinned and staged before an IELTS AI build.
+/public/ielts-ai/v1/models/
+/public/ielts-ai/v1/runtime/
+
+/.ielts-ai-staging/

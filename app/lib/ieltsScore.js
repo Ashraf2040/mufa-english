@@ -41,3 +41,10 @@ export function reviewerBand(marks, skill) {
   const mean = skill === 'writing' ? marks.reduce((sum,n,i)=>sum+n*(i<4?1:2),0)/12 : marks.reduce((sum,n)=>sum+n,0)/4;
   return Math.round(mean*2)/2;
 }
+
+// Practice arithmetic only. No AI transcription or feedback enters this calculation.
+export function overallPracticeBand(listening, reading, writing, speaking) {
+  const marks = [listening, reading, writing, speaking];
+  if (!marks.every(n => Number.isFinite(n) && n >= 0 && n <= 9 && Number.isInteger(n * 2))) return null;
+  return Math.round(marks.reduce((a, b) => a + b, 0) / 2) / 2;
+}

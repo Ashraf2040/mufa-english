@@ -9,7 +9,7 @@ registerHooks({ resolve(specifier, context, next) {
 const { IELTS_LISTENING } = await import('../app/data/ieltsListening.js');
 const { IELTS_READING } = await import('../app/data/ieltsReading.js');
 const { IELTS_WRITING } = await import('../app/data/ieltsWriting.js');
-const { gradeListening, gradeReading, writingReview, reviewerBand, wordsOf } = await import('../app/lib/ieltsScore.js');
+const { gradeListening, gradeReading, writingReview, reviewerBand, wordsOf, overallPracticeBand } = await import('../app/lib/ieltsScore.js');
 
 let failures = 0;
 const fail = (msg) => { failures++; console.error('FAIL:', msg); };
@@ -74,6 +74,8 @@ if(readingWords<2150||readingWords>2750)fail(`Reading word count outside Cambrid
 if(reviewerBand([5,5,5,5,8,8,8,8],'writing')!==7)fail('Task 2 weighting incorrect');
 if(reviewerBand([7,7,8,7],'speaking')!==7.5)fail('Speaking half-band practice rounding incorrect');
 if(reviewerBand([7,7,7,NaN],'speaking')!==null || reviewerBand([7,7,7],'speaking')!==null)fail('Incomplete Speaking scored');
+if(overallPracticeBand(6.5,6.5,5,7)!==6.5 || overallPracticeBand(4,3.5,4,4)!==4 || overallPracticeBand(6.5,6.5,5.5,6)!==6)fail('Official overall arithmetic examples did not match');
+if(overallPracticeBand(7,7,7,undefined)!==null || overallPracticeBand(7,7,7,7.3)!==null)fail('Missing or invalid speaking mark contributed to overall');
 console.log('Academic Reading words:',readingWords);
 if (failures) process.exit(1);
 console.log('Pass: 80 objective items, grading and reference boundaries, and writing rubric checks.');

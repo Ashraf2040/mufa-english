@@ -1,0 +1,16 @@
+66416f5ae7db2c76ea97dea2ff5983683845059f17036b4e2bea8c03335c24a8  .ielts-ai-staging/v1/models/TeXlyre/grammar-t5-small-onnx/config.json
+d5f22f28f1346c5bab3a565dbe0bcf7dc902873bd1fbca488d9d0a8521b518dc  .ielts-ai-staging/v1/models/TeXlyre/grammar-t5-small-onnx/generation_config.json
+31bb069879c41f1499d147d9e73f07cfb6b384ed7494c68e0aa8ca3c6a2ec5d8  .ielts-ai-staging/v1/models/TeXlyre/grammar-t5-small-onnx/onnx/decoder_model_merged_quantized.onnx
+da514c8beb8190f410e8b12f525106d45534b649d58161bce528bcdefaf0aa18  .ielts-ai-staging/v1/models/TeXlyre/grammar-t5-small-onnx/onnx/encoder_model_quantized.onnx
+f5dfec163765e18e270537fe896c49f5fad74db1525641d9b255a3008b999596  .ielts-ai-staging/v1/models/TeXlyre/grammar-t5-small-onnx/tokenizer.json
+7a9871da23943bc2c2c26c5d666ab068d75807548d58f93c96df79262e01c36e  .ielts-ai-staging/v1/models/TeXlyre/grammar-t5-small-onnx/tokenizer_config.json
+37a1073be00d19118c06557896c7c148598f4d8277edc0f5bc07c9f5554839f1  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/config.json
+132c95ba9db45f4498f2eab3fea7c1d6a174005010f8f6b7d20cfd5e9795996b  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/generation_config.json
+dbb2e063b7fbc41d9803b9698f93ecb035c50cbb3fb87b56cb131e4a5eb99059  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/onnx/decoder_model_merged_quantized.onnx
+8cc3c6f8563d1b3fbd2c5af9f64c2bed8b020bc593c402d1ef53b9f08fbf1b90  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/onnx/encoder_model_quantized.onnx
+a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/preprocessor_config.json
+c6ee8f089220a5b1188f6426456772572671c6141ae007eecb83c6a8349f5deb  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/tokenizer.json
+e082c1ad251541bf277967a703252cddd4bb37a71a43737e03d050c22ec08238  .ielts-ai-staging/v1/models/Xenova/whisper-tiny.en/tokenizer_config.json
+08fb86ec433c78bfb032c5d84a68b8e8e5a8d81268fa39e24314179a5767a5b9  .ielts-ai-staging/v1/runtime/ort-wasm-simd-threaded.jsep.mjs
+c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39  .ielts-ai-staging/v1/runtime/ort-wasm-simd-threaded.jsep.wasm
+aa5002b70e789798da263f5f99c62bd3e8fcd0c119258a493c40c180648365fa  .ielts-ai-staging/v1/runtime/transformers.min.js
