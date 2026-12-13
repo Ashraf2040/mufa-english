@@ -30,11 +30,19 @@ export async function seedExact(io, auth, files) {
   const known = new Set(inventory.blobs.map(file => file.pathname));
   if ([...known].some(full => !files.has(full.slice(PREFIX.length)))) throw Error('unexpected_existing_asset');
   const verify = async (key, expected) => {
-    const result = await io.get(PREFIX + key, options);
-    if (!result?.stream || result.statusCode !== 200 || result.blob.size !== expected.length) throw Error('missing_or_wrong_size');
+    let result;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { result = await io.get(PREFIX + key, { ...options, useCache: false, headers: { 'accept-encoding': 'identity' } }); }
+      catch { if (attempt === 2) throw Error('read_request_failed'); }
+      if (result?.stream && result.statusCode === 200) break;
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 300));
+    }
+    if (!result?.stream || result.statusCode !== 200) throw Error('missing_remote_object');
     const hash = createHash('sha256');
-    for await (const part of result.stream) hash.update(part);
-    if (hash.digest('hex') !== expected.sha) throw Error('remote_hash_mismatch');
+    let actualSize = 0;
+    try { for await (const part of result.stream) { actualSize += part.length; hash.update(part); } }
+    catch { throw Error('read_stream_failed'); }
+    if (actualSize !== expected.length || hash.digest('hex') !== expected.sha) throw Error('remote_hash_mismatch');
   };
   for (const [key, expected] of files) if (known.has(PREFIX + key)) await verify(key, expected);
   for (const [key, expected] of files) if (!known.has(PREFIX + key)) {
@@ -78,4 +86,8 @@ async function run() {
   } finally { await rm(tmp, {recursive:true,force:true}); }
   console.log('IELTS seed: all 18 exact private objects verified.');
 }
-if (process.argv[1]?.endsWith('/seed-ielts-preview.mjs')) run().catch(() => { console.error('IELTS seed refused or could not verify all exact private objects.'); process.exitCode = 1; });
+if (process.argv[1]?.endsWith('/seed-ielts-preview.mjs')) run().catch(error => {
+  const safe = new Set(['wrong_store','no_project_credential','manifest','runtime_hash','source_hash','model_name','unexpected_existing_asset','read_request_failed','missing_remote_object','read_stream_failed','remote_hash_mismatch','bad_result_destination']);
+  console.error('IELTS seed failed at:', safe.has(error?.message) ? error.message : 'storage_or_source_request');
+  process.exitCode = 1;
+});
