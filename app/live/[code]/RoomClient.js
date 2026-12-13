@@ -13,7 +13,7 @@ const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 // Pre-join lobby: live camera preview + mic level meter. The preview
 // stream is stopped on unmount (when the person joins), so the room
 // hook can open the devices fresh.
-function Lobby({ code, name, setName, guestVideo, setGuestVideo, guestAudio, setGuestAudio, onJoin, coach }) {
+function Lobby({ code, name, setName, guestVideo, setGuestVideo, guestAudio, setGuestAudio, onJoin, coach, isHost }) {
   const [preview, setPreview] = useState(null);
   const [issues, setIssues] = useState({});
   const [busy, setBusy] = useState(true);
@@ -114,7 +114,7 @@ function Lobby({ code, name, setName, guestVideo, setGuestVideo, guestAudio, set
         <button className={`btn ${guestVideo ? 'ghost' : ''} btn-sm`} onClick={() => { setGuestVideo(false); setGuestAudio(true); }}>Audio only</button>
         <button className="btn ghost btn-sm" aria-pressed={guestAudio} onClick={() => setGuestAudio((v) => !v)}>{guestAudio ? 'Turn microphone off' : 'Turn microphone on'}</button>
         <button className="btn ghost btn-sm" disabled={busy || (!guestAudio && !guestVideo)} onClick={() => setAttempt((n) => n + 1)}>Check devices again</button>
-        <button className="btn" disabled={!name.trim()} onClick={onJoin}>Join the call →</button>
+        <button className="btn" disabled={!name.trim()} onClick={onJoin}>{isHost ? 'Start the room →' : 'Request to join →'}</button>
       </div>
       <p className="small">Under 13? Only join rooms created by a parent or teacher-approved account.{coach ? ' Reham in the room is an AI coach — her tile says so.' : ''}</p>
     </div>
@@ -149,6 +149,7 @@ export default function RoomClient({ code, initialName, isHost, video, coach = f
         setGuestAudio={setGuestAudio}
         onJoin={() => setJoined(true)}
         coach={coach}
+        isHost={isHost}
       />
     );
   }
@@ -164,4 +165,4 @@ export default function RoomClient({ code, initialName, isHost, video, coach = f
       onLeave={() => { window.location.href = '/'; }}
     />
   );
-}
+            }
