@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useCallRoom, TURN_CONFIGURED } from '../lib/useCallRoom';
 import { useCallRecorder } from '../lib/useCallRecorder';
 import { cleanText } from '../lib/safety';
-import { newRoomCode } from '../lib/safety';
+import { roomPost } from '../lib/meetingAdmission';
 import { miaReplyFor } from '../lib/mia';
 import { firstName } from '../lib/personalize';
 import Whiteboard from './Whiteboard';
@@ -104,9 +104,19 @@ export function CreateRoomCard({ userName }) {
   const [copied, setCopied] = useState(false);
   const [under13, setUnder13] = useState(false);
   const [coach, setCoach] = useState(false);
-  function make() { setCode(newRoomCode()); setCopied(false); }
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  async function make() {
+    setCreating(true); setCreateError('');
+    try {
+      const res = await roomPost({ action: 'create' });
+      if (!res.ok) throw Error(res.status === 401 ? 'Sign in to MUFA first to create a room.' : res.status === 429 ? 'You have reached the room-code limit. Use a recent code or try again later.' : 'Could not create a room code. Try again.');
+      setCode((await res.json()).code); setCopied(false);
+    } catch (e) { setCreateError(e.message); }
+    finally { setCreating(false); }
+  }
   const coachParam = coach ? '&coach=1' : '';
-  const link = code ? `${typeof window !== 'undefined' ? window.location.origin : ''}/live/${code}?name=${encodeURIComponent(name || 'Student')}${coachParam}` : '';
+  const link = code ? `${typeof window !== 'undefined' ? window.location.origin : ''}/live/${code}${coach ? '?coach=1' : ''}` : '';
   return (
     <div className="card">
       <h2>📞 Real Call Room — call a friend</h2>
@@ -116,15 +126,16 @@ export function CreateRoomCard({ userName }) {
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} /> Include AI coach (Reham) — speaking prompts and chat replies in the room</label>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={under13} onChange={(e) => setUnder13(e.target.checked)} /> I am under 13 — my parent or teacher approved this call</label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-        <button className="btn" onClick={make} disabled={under13 === false && false}>Create a room code</button>
+        <button className="btn" onClick={make} disabled={creating}>{creating ? 'Creating room code…' : 'Create a room code'}</button>
         <button className={`btn ${video ? '' : 'ghost'} btn-sm`} onClick={() => setVideo(true)}>Video on</button>
         <button className={`btn ${video ? 'ghost' : ''} btn-sm`} onClick={() => setVideo(false)}>Audio only</button>
       </div>
       {under13 === false && <p className="small">Under 13? Only join rooms created by a parent or teacher-approved account — tick the box above to confirm a parent or teacher approved this call.</p>}
+      {createError && <p className="error" role="alert">{createError}</p>}
       {code && (
         <div style={{ marginTop: 12 }}>
           <p style={{ fontSize: 30, fontWeight: 900, letterSpacing: 4, textAlign: 'center', margin: '6px 0' }}>{code}</p>
-          <p className="small center">Share this code only with friends you trust.</p>
+          <p className="small center">Share this code only with friends you trust. They can request to join, but only you can approve them. Codes expire after 12 hours.</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             <button className="btn btn-sm" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => setCopied(true)); }}>Copy invite link</button>
             <a className="btn soft btn-sm" style={{ textDecoration: 'none' }} href={`https://wa.me/?text=${encodeURIComponent(`Join my MUFA English call! Room code ${code}: ${link}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
@@ -143,7 +154,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   const [wantsCamera, setWantsCamera] = useState(video);
   const [wantsMic, setWantsMic] = useState(audio);
   const room = useCallRoom(code, name, { video: wantsCamera, audio: wantsMic, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, turnConfigured } = room;
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, turnConfigured, admission, requests, decideAdmission } = room;
   // Honest connecting state: if the peer has not connected after 10s,
   // say why and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
@@ -199,7 +210,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   // the device speech voice, and the tile is honestly labelled AI coach.
   const spokeOnce = useRef(false);
   useEffect(() => {
-    if (!connected || !coach) return undefined;
+    if (!connected || !coach || (!isHost && admission !== 'admitted')) return undefined;
     const parts = PROMPTS[promptIdx].split(/(?<=[.!?])\s+/).filter(Boolean);
     let cancelled = false;
     const t = setTimeout(() => {
@@ -211,7 +222,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
     }, spokeOnce.current ? 400 : 2500); // first prompt: let the call settle
     spokeOnce.current = true;
     return () => { cancelled = true; clearTimeout(t); };
-  }, [promptIdx, connected, coach]);
+  }, [promptIdx, connected, coach, isHost, admission]);
   // Recording elapsed time, shown to everyone while recording.
   useEffect(() => {
     if (!recording.on) { setRecSecs(0); return undefined; }
@@ -283,10 +294,54 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
       </div>
     );
   }
+  if (!isHost && admission !== 'admitted') {
+    const status = {
+      connecting: 'Contacting the host…',
+      waiting: 'Waiting for the host to let you in',
+      preparing: 'The host approved you. Getting your devices ready…',
+      rejected: 'The host declined your request.',
+      expired: 'Your request expired.',
+      removed: 'The host removed you from this room.',
+      unverified: 'Could not verify the host’s approval.',
+    }[admission];
+    const canRetry = ['expired', 'unverified'].includes(admission) || (admission === 'connecting' && (error || linkStuck || slowConnect));
+    return (
+      <div className="card">
+        <h2>Waiting room · {code}</h2>
+        <p className="notice" role="status">{status}</p>
+        <p className="muted">Your microphone and camera are not shared while you wait.</p>
+        {admission === 'connecting' && error && <p className="small">{error}</p>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn ghost" onClick={() => { leave(); onLeave(); }}>{['rejected', 'removed', 'expired'].includes(admission) ? 'Back to Live' : 'Leave waiting room'}</button>
+          {canRetry && <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="card">
       <h2>📞 Live Room: {code} {isHost ? '(you are the host)' : ''}</h2>
       <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : 'Connecting…'}</p>
+      {isHost && connected && (
+        <section className="notice" aria-label="Join requests">
+          <strong>Waiting room</strong>
+          {requests.length === 0 ? <p className="small" role="status">No one is waiting to join.</p> : (
+            <>
+              <p className="small" role="status">{requests.length} {requests.length === 1 ? 'person is' : 'people are'} waiting. Names are provided by guests. Admit only people you recognize.</p>
+              <ul style={{ paddingLeft: 0, marginBottom: 0, listStyle: 'none' }}>
+                {requests.map(({ id, name: guest }) => (
+                  <li key={id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+                    <strong style={{ flex: '1 1 90px', minWidth: 0, overflowWrap: 'anywhere' }}>{guest}</strong>
+                    <button className="btn btn-sm" disabled={remotes.length >= 3} onClick={() => decideAdmission(id, true)} aria-label={`Admit ${guest}`}>Admit</button>
+                    <button className="btn ghost btn-sm" onClick={() => decideAdmission(id, false)} aria-label={`Decline ${guest}`}>Decline</button>
+                  </li>
+                ))}
+              </ul>
+              {remotes.length >= 3 && <p className="small">Room is full. You can admit up to three guests.</p>}
+            </>
+          )}
+        </section>
+      )}
       {!connected && !error && slowConnect && (
         <div className="notice" role="status">
           <b>Still connecting…</b> The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.
@@ -424,4 +479,4 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
       <p className="small">Best for 2–4 people. A free TURN relay is built in so strict networks (most mobile data) can connect. iOS Safari needs a tap before audio plays.</p>
     </div>
   );
-}
+            }

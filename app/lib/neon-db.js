@@ -40,6 +40,9 @@ function getPool() {
   return pool;
 }
 
+// Live rooms use separate rows, never the main document snapshot.
+export function getMeetingPool() { return getPool(); }
+
 // The document shape lives in db.js (emptyDb); injected to avoid a
 // circular import, same pattern as blob-db.
 let _emptyDb = null;

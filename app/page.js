@@ -986,7 +986,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             <label>Your name</label>
             <input className="input" value={realJoinName} onChange={(e) => setRealJoinName(e.target.value)} placeholder="Your name" />
             <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={realJoinCoach} onChange={(e) => setRealJoinCoach(e.target.checked)} /> Room includes AI coach (Reham) — tick only if the host switched her on</label>
-            <button className="btn block" disabled={realJoinCode.length !== 6} onClick={() => setRealActive({ code: realJoinCode, name: realJoinName || 'Student', isHost: false, video: true, coach: realJoinCoach })}>Join the call →</button>
+            <button className="btn block" disabled={realJoinCode.length !== 6} onClick={() => setRealActive({ code: realJoinCode, name: realJoinName || 'Student', isHost: false, video: true, coach: realJoinCoach })}>Request to join →</button>
           </div>
         </>
       )}
@@ -1674,4 +1674,4 @@ export default function Home() {
       {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} footer={report.footer} onClose={() => setReport(null)} />}
     </div>
   );
-}
+    }
