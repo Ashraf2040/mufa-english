@@ -30,12 +30,13 @@ import PlacementTest from './components/PlacementTest';
 import IeltsTab from './components/ielts/IeltsTab';
 
 function levelCompletion(progress, lv) {
-  const total = LESSONS.filter((l) => l.level === lv).length || 12;
-  const entries = Object.entries(progress?.lessons || {}).filter(([k]) => k.startsWith(lv + ':'));
+  const eligible = LESSONS.filter(l => l.level === lv);
+  const total = eligible.length;
+  const entries = eligible.map(l => [l.id, progress?.lessons?.[`${l.level}:${l.skill}:${l.id}`]]).filter(([, score]) => Number.isFinite(score));
   const done = entries.length;
   const qualifying = entries.filter(([, v]) => v >= 70).length;
   const avg = entries.length ? Math.round(entries.reduce((a, [, v]) => a + v, 0) / entries.length) : 0;
-  return { done, total, qualifying, avg, pct: Math.round((done / total) * 100) };
+  return { done, total, qualifying, avg, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 function explanationFor(lesson, q) {
   const correctText = q.options[q.answer];
@@ -156,7 +157,7 @@ function AuthScreen({ onAuthed, storageError, lite3D }) {
         )}
         <div className="card">
           <h3>What&apos;s inside</h3>
-          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Transcript Match<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Reham<br />• Certificates at 70%+ per level (30 of 43 lessons), printable reports</p>
+          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Transcript Match<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Reham<br />• Certificates at 70%+ per level (30 qualifying lesson quizzes), printable reports</p>
         </div>
       </div>
     </div>
@@ -1425,7 +1426,7 @@ function ChangeNameCard({ user, onUserChanged }) {
 }
 
 function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
-  const badges = earnedBadges(progress, 0);
+  const badges = earnedBadges(progress, progress?.groupMessageCount);
   const goal = weeklyGoal(progress);
   const [interviews, setInterviews] = useState([]);
   const [live, setLive] = useState([]);
@@ -1449,7 +1450,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
           <div className="stat"><b>{certs.length}</b><span>Certificates</span></div>
         </div>
         <PlacementTest progress={progress} refresh={refresh} />
-        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'), wp = grp('pattern:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Level and quick checks</b><br />🎯 Placement: {progress?.placement ? `${progress.placement.level} (${progress.placement.correct} of ${progress.placement.n} right)` : 'not taken yet'}<br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />🧩 Word patterns: {wp.n} checked{wp.avg !== null ? ` · best average ${wp.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}<br />🎤 Say-it transcript match: {(() => { const v = Object.values(progress?.speak || {}).filter((x) => typeof x === 'number'); return v.length ? `${v.length} words · best average ${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}% (approximate, recognition-based)` : 'not tried yet'; })()}</div>); })()}
+        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'), wp = grp('pattern:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Level and quick checks</b><br />🎯 Estimated starting level: {progress?.placement ? `${progress.placement.level} (${progress.placement.correct} of ${progress.placement.n} right)` : 'not taken yet'}<br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />🧩 Word patterns: {wp.n} checked{wp.avg !== null ? ` · best average ${wp.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}<br />🎤 Say-it transcript match: {(() => { const v = Object.values(progress?.speak || {}).filter((x) => typeof x === 'number'); return v.length ? `${v.length} words · best average ${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}% (approximate, recognition-based)` : 'not tried yet'; })()}</div>); })()}
         <h3>Per-level progress</h3>
         {LEVELS.map((lv) => {
           const comp = levelCompletion(progress, lv);
@@ -1480,13 +1481,13 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
         <h2>🎯 Weekly goal</h2>
         <p className="muted">{goal.done >= goal.target ? 'Weekly goal done — lovely work! A little rest is fine too.' : `This week: ${goal.done} of ${goal.target} lessons. ${goal.remaining === 1 ? 'One more when you feel like it — no rush.' : 'A little each day is plenty.'}`}</p>
         <h2>🏅 Certificates</h2>
-        {certs.length === 0 && <p className="muted">Certificates unlock when you complete at least 30 of the 43 lessons in a level with scores of 70% or more, and your level average is 70% or more. Keep learning!</p>}
+        {certs.length === 0 && <p className="muted">Certificates unlock when you complete at least 30 lesson quizzes in a level with scores of 70% or more, and your level average is 70% or more. Role-play scenarios are separate and do not count.</p>}
         {certs.map((c, i) => (
           <div key={i} className="cert">
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: 'var(--warnink)' }}>MUFA ENGLISH CERTIFICATE</div>
             <h3>Level {c.level} — {LEVEL_INFO[c.level]?.name}</h3>
             <p className="muted">Awarded to {user.name} • Average score {c.avg}% • {c.lessonsCompleted ? `${c.lessonsCompleted} lessons completed` : ''} • {new Date(c.at).toLocaleDateString()}</p>
-            <button className="btn btn-sm" onClick={() => onReport({ title: `Certificate — Level ${c.level}`, score: c.avg, rows: [['Level', `${c.level} — ${LEVEL_INFO[c.level]?.name}`], ['Average score', `${c.avg}%`], ['Lessons completed', c.lessonsCompleted ? `${c.lessonsCompleted} of 43` : '—'], ['Awarded', new Date(c.at).toLocaleDateString()]], strengths: [`Completed Level ${c.level} with an average of ${c.avg}%.`], improvements: ['Move on to the next level and keep your streak alive.'], tips: ['Speak every day — even five minutes counts.'] })}>📄 Print certificate</button>
+            <button className="btn btn-sm" onClick={() => onReport({ title: `Certificate — Level ${c.level}`, score: c.avg, rows: [['Level', `${c.level} — ${LEVEL_INFO[c.level]?.name}`], ['Average score', `${c.avg}%`], ['Lessons completed', c.lessonsCompleted ? `${c.lessonsCompleted} of ${levelCompletion(progress, c.level).total}` : '—'], ['Awarded', new Date(c.at).toLocaleDateString()]], strengths: [`Completed Level ${c.level} with an average of ${c.avg}%.`], improvements: ['Move on to the next level and keep your streak alive.'], tips: ['Speak every day — even five minutes counts.'] })}>📄 Print certificate</button>
           </div>
         ))}
       </div>
@@ -1683,4 +1684,4 @@ export default function Home() {
       {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} footer={report.footer} onClose={() => setReport(null)} />}
     </div>
   );
-}
+    }
