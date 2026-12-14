@@ -19,7 +19,7 @@
 //    "Recording" notice while it runs — no hidden recording.
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useCallRoom, TURN_CONFIGURED } from '../lib/useCallRoom';
+import { useCallRoom } from '../lib/useCallRoom';
 import { useCallRecorder } from '../lib/useCallRecorder';
 import { cleanText } from '../lib/safety';
 import { roomPost } from '../lib/meetingAdmission';
@@ -154,7 +154,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   const [wantsCamera, setWantsCamera] = useState(video);
   const [wantsMic, setWantsMic] = useState(audio);
   const room = useCallRoom(code, name, { video: wantsCamera, audio: wantsMic, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, turnConfigured, admission, requests, decideAdmission } = room;
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, admission, requests, decideAdmission } = room;
   // Honest connecting state: if the peer has not connected after 10s,
   // say why and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
@@ -310,6 +310,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
         <h2>Waiting room · {code}</h2>
         <p className="notice" role="status">{status}</p>
         <p className="muted">Your microphone and camera are not shared while you wait.</p>
+        <p className="small">Direct connections only for now. If you cannot connect, try the same Wi-Fi or use another calling app.</p>
         {admission === 'connecting' && error && <p className="small">{error}</p>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn ghost" onClick={() => { leave(); onLeave(); }}>{['rejected', 'removed', 'expired'].includes(admission) ? 'Back to Live' : 'Leave waiting room'}</button>
@@ -322,6 +323,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
     <div className="card">
       <h2>📞 Live Room: {code} {isHost ? '(you are the host)' : ''}</h2>
       <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : 'Connecting…'}</p>
+      <p className="small">Direct connections only for now. If you cannot connect, try the same Wi-Fi or use another calling app.</p>
       {isHost && connected && (
         <section className="notice" aria-label="Join requests">
           <strong>Waiting room</strong>
@@ -479,4 +481,4 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
       <p className="small">Best for 2–4 people. A free TURN relay is built in so strict networks (most mobile data) can connect. iOS Safari needs a tap before audio plays.</p>
     </div>
   );
-            }
+      }
