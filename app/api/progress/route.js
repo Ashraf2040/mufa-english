@@ -1,6 +1,6 @@
 import { classifyAttempt, summarizeModality } from '../../lib/attempt';
 import { requireUser, isStorageError, storageErrorResponse } from '../../lib/auth';
-import { mutateDb, ensureProgress, awardXp, maybeUnlockCertificate, levelStats } from '../../lib/db';
+import { mutateDb, ensureProgress, awardXp, maybeUnlockCertificate, levelStats, isGroupMember } from '../../lib/db';
 import { LESSONS } from '../../data/content';
 import { assessAnswer, scorePronunciation } from '../../lib/assess';
 import { PRON_STAGES } from '../../data/content';
@@ -16,7 +16,9 @@ export async function GET() {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
     const p = ensureProgress(auth.db, auth.user.id);
-    return Response.json({ progress: p });
+    const groupMessageCount = auth.db.groups.filter(g => isGroupMember(g, auth.user.id))
+      .reduce((max, g) => Math.max(max, (g.messages || []).filter(m => m.userId === auth.user.id).length), 0);
+    return Response.json({ progress: { ...p, groupMessageCount } });
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
 }
 export async function POST(req) {
