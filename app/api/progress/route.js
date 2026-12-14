@@ -1,3 +1,4 @@
+import { classifyAttempt, summarizeModality } from '../../lib/attempt';
 import { requireUser, isStorageError, storageErrorResponse } from '../../lib/auth';
 import { mutateDb, ensureProgress, awardXp, maybeUnlockCertificate, levelStats } from '../../lib/db';
 import { LESSONS } from '../../data/content';
@@ -25,18 +26,22 @@ export async function POST(req) {
     const lim = checkScoringRate(auth.user.id);
     if (!lim.allowed) return Response.json({ error: 'too_many_attempts', message: 'Too many scores in a short time — please slow down and try again in a minute.' }, { status: 429 });
     const body = await req.json();
-    const { type, level, skill, score, detail } = body || {};
+    const { type, detail } = body || {};
     if (!['lesson', 'pron', 'live', 'interview', 'coach', 'check', 'placement', 'speak'].includes(type)) return Response.json({ error: 'invalid_type' }, { status: 400 });
 
     // Scores are NEVER trusted from the client. Each type is re-scored
     // server-side from the raw answers, so a wrong answer can never
     // become 100/100 and XP can never be inflated.
+    let level = body?.level;
+    let skill;
+    let modality;
     let s = 0;
     let xp = 0;
     let serverDetail = detail || {};
     if (type === 'lesson') {
       const lesson = LESSONS.find((l) => l.id === detail?.lessonId);
       if (!lesson) return Response.json({ error: 'invalid_lesson' }, { status: 400 });
+      ({ level, skill } = lesson);
       const answers = detail?.answers;
       if (!Array.isArray(answers) || answers.length !== lesson.questions.length) {
         return Response.json({ error: 'answers_required' }, { status: 400 });
@@ -61,7 +66,7 @@ export async function POST(req) {
       const list = kind === 'phonics' ? SOUNDS.find((x) => x.sym === id)?.words : kind === 'pattern' ? PATTERNS.find((x) => x.id === id)?.words : null;
       if (!list || !list.includes(word)) return Response.json({ error: 'invalid_word' }, { status: 400 });
       const heard = Array.isArray(detail?.heard) ? detail.heard.slice(0, 5).map((x) => String(x).slice(0, 80)) : [];
-      if (!heard.length) return Response.json({ error: 'no_speech', message: 'No speech was heard.' }, { status: 400 });
+      if (!heard.some(t => /[a-z]/i.test(t))) return Response.json({ error: 'no_speech', message: 'No speech was heard.' }, { status: 400 });
       const r = scoreHeard(word, heard);
       s = r.score; xp = s >= 90 ? 3 : s >= 50 ? 1 : 0;
       serverDetail = { kind, id, word, heard: r.heard, title: String(detail?.title || '').slice(0, 80), score: s };
@@ -76,6 +81,7 @@ export async function POST(req) {
       // Re-score the typed/spoken answer server-side (content only for
       // typed answers; pronunciation only for real speech).
       const a = assessAnswer(detail?.answer || '', detail?.question || '', detail?.model || '', detail?.via === 'voice' ? 'voice' : 'typed', detail?.confidence);
+      modality = a.mode;
       s = a.overall;
       xp = Math.round(s / 10);
       serverDetail = { ...detail, cefr: a.cefr, rough: a.rough, gibberish: a.gibberish, words: a.words };
@@ -106,6 +112,7 @@ export async function POST(req) {
         s = 0;
         xp = 0;
       }
+      modality = summarizeModality(Array.isArray(detail?.modalities) ? detail.modalities.slice(0, 30) : []);
       serverDetail = { ...detail, answered, total };
     } else if (type === 'interview') {
       // Interviews must go through /api/interviews, which re-scores every
@@ -131,7 +138,8 @@ export async function POST(req) {
         p.checks[key] = best;
       }
       if (type === 'pron' && detail?.stage) p.pronStages[String(detail.stage)] = Math.max(p.pronStages[String(detail.stage)] || 0, s);
-      awardXp(p, xp, { type, level: level || null, skill: skill || null, score: s, detail: serverDetail || null });
+      const entry = { type, level: level || null, skill, modality, score: s, detail: serverDetail };
+      awardXp(p, xp, { ...entry, ...classifyAttempt(entry) });
       const cert = level ? maybeUnlockCertificate(p, level) : null;
       return { progress: p, certificate: cert, score: s, best: type === 'speak' ? serverDetail.best : undefined, xp, levelStats: level ? levelStats(p, level) : null };
     });
