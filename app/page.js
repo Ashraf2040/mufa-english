@@ -1691,4 +1691,4 @@ export default function Home() {
       {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} footer={report.footer} onClose={() => setReport(null)} />}
     </div>
   );
-          }
+    }
