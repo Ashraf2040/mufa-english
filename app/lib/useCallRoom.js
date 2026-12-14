@@ -23,41 +23,10 @@ import { cleanName } from './safety';
 import { newHostKey, roomPost, signAdmission, verifyAdmission } from './meetingAdmission';
 import { checkCallDevices, pickLiveTrack, stopCapture, watchCallDevices } from './callDevices';
 
-// ICE servers. Google STUN covers open networks, but most mobile data and
-// many home routers sit behind strict (symmetric) NATs, so peer links then
-// fail silently — the room hangs on "Waiting for friends…" forever. A TURN
-// relay is therefore ALWAYS configured: two verified free community relays
-// (UDP + TCP on 3478) are bundled so the room works out of the box. For a
-// production relay with TLS on port 443 (best for locked-down networks),
-// create a free Metered account (relay.metered.ca) and set
-// NEXT_PUBLIC_TURN_URL / NEXT_PUBLIC_TURN_USERNAME /
-// NEXT_PUBLIC_TURN_CREDENTIAL at build time — those then REPLACE the
-// community relays.
+// Direct ICE only until a managed relay with short-lived credentials is configured.
+// Never ship shared relay credentials or read them from NEXT_PUBLIC variables.
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
-const COMMUNITY_TURN = [
-  {
-    urls: ['turn:188.40.107.24:3478?transport=udp', 'turn:188.40.107.24:3478?transport=tcp'],
-    username: 'M9DRVaByiujoXeuYAAAG',
-    credential: 'TpHR9HQNZ8taxjb3',
-  },
-  {
-    urls: 'turn:146.190.244.213:3478?transport=udp',
-    username: 'quickblox',
-    credential: 'baccb97ba2d92d71e26eb9886da5f1e0',
-  },
-];
-if (process.env.NEXT_PUBLIC_TURN_URL) {
-  ICE.push({
-    urls: process.env.NEXT_PUBLIC_TURN_URL,
-    username: process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
-    credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
-  });
-} else {
-  ICE.push(...COMMUNITY_TURN);
-}
-// A relay is always present now (env override or the bundled community
-// relays), so the UI no longer says TURN is "not set up".
-export const TURN_CONFIGURED = true;
+export const TURN_CONFIGURED = false;
 const FILE_CHUNK = 64 * 1024;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -761,4 +730,4 @@ export function useCallRoom(roomCode, myName, opts) {
     peerLinked, admission, requests, decideAdmission,
     turnConfigured: TURN_CONFIGURED,
   };
-                }
+            }
