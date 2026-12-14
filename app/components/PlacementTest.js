@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PLEVELS, SKILL_NAME, START_PTRS, ORDER4, ORDER5, maxQ, byId, nextQuestion, nextPtrs, isRight } from '../data/placement';
 import { speak, unlockSpeech, getRecognizer, srSupported, stopSpeak } from '../lib/speech';
@@ -97,6 +97,15 @@ const REPORT_STYLES = `
   }
 `;
 
+// Only question IDs are stored, so an immediate retake in this browser can avoid repeats.
+const ROTATION_KEY = 'mufa-placement-last-set-v1';
+function recentPlacementIds() {
+  try {
+    const ids = JSON.parse(window.localStorage.getItem(ROTATION_KEY) || '[]');
+    return Array.isArray(ids) ? ids.slice(0, 25).filter((id) => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
 // Level placement test: adaptive, 4 or 5 skills. Re-scored on the server.
 export default function PlacementTest({ progress, refresh, onLevel }) {
   const saved = progress?.placement || null;
@@ -113,7 +122,21 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
   const [heardNow, setHeardNow] = useState(null); // {alts, text}
   const [listening, setListening] = useState(false);
   const [smsg, setSmsg] = useState('');
-  const start = () => { const o = srSupported() ? ORDER5 : ORDER4; setOrder(o); setAsked([]); setHist([]); setPtrs(START_PTRS); setPick(-1); setErr(''); setHeardNow(null); setSmsg(''); setCur(nextQuestion([], START_PTRS, o)); setPhase('test'); };
+  const priorSet = useRef([]);
+  const shownSet = useRef([]);
+  const showQuestion = (item) => {
+    shownSet.current.push(item.id);
+    try { window.localStorage.setItem(ROTATION_KEY, JSON.stringify(shownSet.current)); } catch { /* rotation still works in this component */ }
+    setCur(item);
+  };
+  const start = () => {
+    const o = srSupported() ? ORDER5 : ORDER4;
+    const stored = recentPlacementIds();
+    priorSet.current = [...new Set([...stored, ...shownSet.current])];
+    shownSet.current = [];
+    setOrder(o); setAsked([]); setHist([]); setPtrs(START_PTRS); setPick(-1); setErr(''); setHeardNow(null); setSmsg('');
+    showQuestion(nextQuestion([], START_PTRS, o, priorSet.current)); setPhase('test');
+  };
   const finish = async (answers) => {
     setBusy(true); setErr('');
     try {
@@ -127,9 +150,9 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
     setAsked(answers); setHist(h); setPick(-1); setHeardNow(null); setSmsg('');
     if (answers.length >= maxQ(order)) return finish(answers);
     const np = nextPtrs(ptrs, h, it.sk); setPtrs(np);
-    const nq = nextQuestion(answers, np, order);
+    const nq = nextQuestion(answers, np, order, priorSet.current);
     if (!nq) return finish(answers);
-    setCur(nq);
+    showQuestion(nq);
   };
   const next = async () => {
     const it = byId(cur.id);
@@ -155,7 +178,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
   const skipSpeaking = () => {
     const o = ORDER4; setOrder(o); const kept = asked.filter((x) => byId(x.id)?.sk !== 'S'); const hk = hist.filter((x) => x.sk !== 'S');
     setAsked(kept); setHist(hk); setHeardNow(null); setSmsg('');
-    const nq = nextQuestion(kept, ptrs, o); if (!nq || kept.length >= maxQ(o)) return finish(kept); setCur(nq);
+    const nq = nextQuestion(kept, ptrs, o, priorSet.current); if (!nq || kept.length >= maxQ(o)) return finish(kept); showQuestion(nq);
   };
   if (phase === 'card') return (
     <div className="card" style={{ border: '2px solid var(--teal)', background: 'linear-gradient(150deg, var(--card), var(--tint))' }}>
@@ -208,4 +231,4 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
       <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>No going back. Take your best guess if unsure.</p>
     </div>
   );
-        }
+    }
