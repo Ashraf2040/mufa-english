@@ -457,7 +457,7 @@ function HomeTab({ user, progress, goTab, lite3D, accent }) {
       {pickAccent && (
         <div className="card" style={{ borderColor: '#0f766e' }}>
           <h2>Choose your English</h2>
-          <p className="muted">Choose the voice for MUFA lessons and Reham. You can change it in the menu. Device voices depend on what is installed, and videos from other sites keep their own audio.</p>
+          <p className="muted">Choose the English variety for MUFA lessons and Reham. You can change it in the menu. Device voices depend on what is installed, and videos from other sites keep their own audio.</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {VARIETIES.map((v) => (
               <button key={v.id} className="btn" style={{ flex: 1, minWidth: 140, padding: '14px 10px', fontSize: 16 }} onClick={() => { stopLessonAudio(); setVariety(v.id); }}>
@@ -1642,8 +1642,15 @@ export default function Home() {
               <div className="topbar-menu-user"><b>{user.name}</b><span>{user.email}</span></div>
               <button role="menuitem" onClick={() => { toggleTheme(); setMenuOpen(false); }}>{dark ? '☀️ Light mode' : '🌙 Dark mode'}</button>
               <button role="menuitem" onClick={() => { toggleLite3D(); setMenuOpen(false); }}>{lite3D ? '✨ Use 3D mode' : '🪶 Lite mode'}</button>
-              <div className="small" style={{ padding: '6px 12px' }}>App voice</div>
-              {VARIETIES.map((v) => <button key={v.id} role="menuitemradio" aria-checked={accent === v.id} onClick={() => { if (accent !== v.id) { stopLessonAudio(); setVariety(v.id); } setMenuOpen(false); }}><span aria-hidden="true">{v.icon} </span>{v.label}{accent === v.id ? ' ✓' : ''}</button>)}
+              <div className="small" style={{ padding: '6px 12px 4px', fontWeight: 700 }}>English variety</div>
+              <div role="group" aria-label="English variety" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 8px 8px' }}>
+                {VARIETIES.map((v) => {
+                  const selected = varietyOrDefault() === v.id;
+                  return <button key={v.id} className={`btn btn-sm ${selected ? '' : 'ghost'}`} role="menuitemradio" aria-checked={selected} style={{ minHeight: 44, flex: '1 1 110px' }} onClick={() => { if (accent !== v.id) { stopLessonAudio(); stopSpeak(); setVariety(v.id); } }}>
+                    {v.label}{selected && <span aria-hidden="true"> ✓</span>}
+                  </button>;
+                })}
+              </div>
               {installEvt && <button role="menuitem" onClick={() => { installEvt.prompt(); setInstallEvt(null); setMenuOpen(false); }}>⬇ Install app</button>}
               <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>⇄ Switch account</button>
               <button role="menuitem" onClick={() => { setMenuOpen(false); signOut(); }}>Sign out</button>
@@ -1684,4 +1691,4 @@ export default function Home() {
       {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} footer={report.footer} onClose={() => setReport(null)} />}
     </div>
   );
-    }
+          }
