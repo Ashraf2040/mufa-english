@@ -22,9 +22,15 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
     let got = false;
     r.onresult = async (e) => {
       got = true;
-      const alts = Array.from(e.results[0] || []).map((a) => a.transcript);
+      const recognition = Array.from(e.results[0] || []);
+      const alts = recognition.map(a => a.transcript).filter(t => /[a-z]/i.test(t || ''));
+      const confidence = recognition[0]?.confidence;
+      if (!alts.length || (confidence > 0 && confidence < 0.35)) {
+        setRes(o => ({ ...o, [w]: { heard: recognition[0]?.transcript, score: null } }));
+        return;
+      }
       const local = scoreHeard(w, alts);
-      setRes((o) => ({ ...o, [w]: { heard: local.heard || alts[0] || '', score: local.score, marks: letterMarks(w, local.heard || alts[0] || ''), saving: true } }));
+      setRes((o) => ({ ...o, [w]: { transcript: alts[0], heard: local.heard || alts[0] || '', score: local.score, marks: letterMarks(w, local.heard || alts[0] || ''), saving: true } }));
       try {
         const rr = await fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'speak', level: null, skill: 'Speaking', score: 0, detail: { kind, id, word: w, heard: alts, title } }) });
         const d = await rr.json(); if (!rr.ok) throw new Error(d.message || 'Not saved');
@@ -39,8 +45,8 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
   const shown = Object.values(res).filter((x) => typeof x.score === 'number');
   return (
     <div style={{ marginTop: 12, border: '2px solid var(--warnink)', borderRadius: 16, padding: 12, background: 'var(--warnbg)' }}>
-      <h3 style={{ margin: '0 0 4px' }}>🎤 Say it {typeof best === 'number' && <span className="muted" style={{ fontWeight: 600, fontSize: 13 }}>· best average {best}%</span>}</h3>
-      <p className="muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>Tap the mic and say the word. The app uses your browser&apos;s speech recognition. It guesses a real word from what it hears, so scores are approximate and are not a teacher&apos;s ear.</p>
+      <h3 style={{ margin: '0 0 4px' }}>🎤 Say it {typeof best === 'number' && <span className="muted" style={{ fontWeight: 600, fontSize: 13 }}>· best transcript match {best}%</span>}</h3>
+      <p className="muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>Tap the mic and say the word. The app uses your browser&apos;s speech recognition. The transcript match compares the recognized text with the example word. It does not measure how you pronounced it.</p>
       {!supported && <div className="notice" style={{ margin: '0 0 8px' }}>This browser cannot listen to you (iPhone Safari often cannot). You can still tap &quot;Hear it&quot; and say the words out loud. For a score, use Chrome on Android or on a computer.</div>}
       <audio ref={wordAudio.audio} preload="none" />
       {wordAudio.error && <p className="error" role="alert">{wordAudio.error}</p>}
@@ -53,12 +59,14 @@ export default function SpeakPractice({ kind, id, title, words, tip, best, refre
               <button className="btn btn-sm ghost" onClick={() => hear(i)}>{wordAudio.label(i, '🔊 Hear it')}</button>
               <button className="btn btn-sm" disabled={!supported || live !== null} onClick={() => listen(w)} aria-label={'Say ' + w}>{live === w ? '… listening' : '🎤'}</button>
             </div>
-            {r && (
+            {r?.score === null && <p role="status" className="small">Could not assess.{r.heard && <> Recognized words: “{r.heard}”.</>} Try again or listen to the example and repeat it.</p>}
+            {r && r.score !== null && (
               <div style={{ marginTop: 6 }}>
-                <div>Heard: <b style={{ color: r.score >= 90 ? 'var(--okink)' : 'var(--warnink)' }}>{r.heard || '(nothing clear)'}</b> · Score <b>{r.score}</b>{r.saving ? ' · saving…' : r.saved ? ' · saved' : ''}</div>
+                <div>Recognized words: <b>{r.transcript}</b></div>
+                <div>Closest match: <b style={{ color: r.score >= 90 ? 'var(--okink)' : 'var(--warnink)' }}>{r.heard || '(nothing clear)'}</b> · Transcript match <b>{r.score}</b>{r.saving ? ' · saving…' : r.saved ? ' · saved' : ''}</div>
                 <div style={{ display: 'flex', gap: 4, margin: '6px 0' }}>{r.marks.map((m, i) => (<span key={i} style={{ width: 28, height: 34, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18, background: m.ok ? 'var(--okbg)' : 'var(--badbg)', color: m.ok ? 'var(--okink)' : 'var(--badink)' }}>{m.c}</span>))}</div>
-                {r.score < 100 && <div style={{ fontSize: 13, background: 'var(--badbg)', borderRadius: 8, padding: '6px 8px' }}>{r.score >= 90 ? 'Very close.' : 'Red letters are the parts that did not match.'} {tip}</div>}
-                {r.score === 100 && <div style={{ fontSize: 13, color: 'var(--okink)' }}>Heard correctly. Well done.</div>}
+                {r.score < 100 && <div style={{ fontSize: 13, background: 'var(--badbg)', borderRadius: 8, padding: '6px 8px' }}>{r.score >= 90 ? 'Very close.' : 'Red letters differ from the recognized text.'} {tip}</div>}
+                {r.score === 100 && <div style={{ fontSize: 13, color: 'var(--okink)' }}>The recognized text matches the target.</div>}
                 {r.err && <div style={{ fontSize: 12, color: 'var(--badink)' }}>{r.err}</div>}
               </div>
             )}
