@@ -10,6 +10,8 @@
 import { StorageNotConfigured, blobConfigured, blobLoadDb, blobSaveDb, blobMutateDb, _bindShape as _bindBlobShape } from './blob-db.js';
 import { neonConfigured, neonLoadDb, neonSaveDb, neonMutateDb, _bindShape as _bindNeonShape } from './neon-db.js';
 
+import { LESSONS } from '../data/content';
+
 export { StorageNotConfigured };
 
 export function storageConfigured() {
@@ -164,11 +166,7 @@ export function ensureProgress(db, userId) {
   return db.progress[userId];
 }
 
-// Every level has 43 lessons (12 original + 31 imported in Dec 2026).
-// A certificate means real completion: at least 70% of the level's
-// lessons (30 of 43) finished with a real score of 70% or more, AND an
-// average lesson score of 70%+.
-export const LESSONS_PER_LEVEL = 43;
+// Count catalogued lesson quizzes only. Role-play scenes are separate.
 export const CERT_MIN_QUALIFYING_LESSONS = 30;
 export const CERT_MIN_AVG = 70;
 
@@ -176,13 +174,14 @@ export const CERT_MIN_AVG = 70;
 // (score >= 70), and the average of real scores — never an average of
 // a handful of lessons presented as "100% complete".
 export function levelStats(p, level) {
-  const entries = Object.entries(p.lessons || {}).filter(([k]) => k.startsWith(level + ':'));
-  const scores = entries.map(([, v]) => v);
-  const done = entries.length;
+  const eligible = LESSONS.filter(l => l.level === level);
+  const scores = eligible.map(l => p?.lessons?.[`${l.level}:${l.skill}:${l.id}`]).filter(Number.isFinite);
+  const done = scores.length;
   const qualifying = scores.filter((s) => s >= 70).length;
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-  const pct = Math.round((done / LESSONS_PER_LEVEL) * 100);
-  return { done, total: LESSONS_PER_LEVEL, qualifying, avg, pct };
+  const total = eligible.length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return { done, total, qualifying, avg, pct };
 }
 
 // Award XP and maintain the daily streak. Returns the updated progress.
