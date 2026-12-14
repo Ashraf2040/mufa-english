@@ -120,7 +120,7 @@ export function CreateRoomCard({ userName }) {
   return (
     <div className="card">
       <h2>📞 Real Call Room — call a friend</h2>
-      <p className="muted">A real audio/video call between real people (2–4 friends) — just you and your friends, Zoom-style. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. Want Reham (the AI coach) in the room too? Tick the box below before creating the code. A free TURN relay is built in, so strict networks (most mobile data) can connect too. iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
+      <p className="muted">A real audio/video call between real people (2–4 friends) — just you and your friends, Zoom-style. <b>Best for 2–4 people.</b> In the room you can share your screen, share a PDF or PowerPoint, draw on a shared whiteboard, and the host can record the call to their device. Want Reham (the AI coach) in the room too? Tick the box below before creating the code. Calls use direct connections only for now and may not connect on some networks. iOS Safari: tap the page once before audio plays. Screen sharing and recording do not work on iPhone Safari — use desktop or Android Chrome for those.</p>
       <label>Your name (shown to friends)</label>
       <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} /> Include AI coach (Reham) — speaking prompts and chat replies in the room</label>
@@ -478,7 +478,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
           <button className="btn" onClick={sendChat}>Send</button>
         </div>
       </div>
-      <p className="small">Best for 2–4 people. A free TURN relay is built in so strict networks (most mobile data) can connect. iOS Safari needs a tap before audio plays.</p>
+      <p className="small">Best for 2–4 people. iOS Safari needs a tap before audio plays.</p>
     </div>
   );
-      }
+            }
