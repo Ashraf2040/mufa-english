@@ -14,7 +14,8 @@ import { MiaAvatar, InterviewScene, useIsSpeaking } from './components/Avatar';
 import { Report } from './components/Report';
 const Mia3D = dynamic(() => import('./components/Mia3D'), { ssr: false, loading: () => <MiaAvatar size={84} /> });
 const MeetingRoom3D = dynamic(() => import('./components/MeetingRoom3D'), { ssr: false });
-import { assessAnswer } from './lib/assess';
+import { classifyAttempt } from './lib/attempt';
+import { assessAnswer, assessScriptedTurn } from './lib/assess';
 import { api } from './lib/api';
 import { humanError } from './lib/human-error';
 import { speak, stopSpeak, getRecognizer, speechInputMessage, sayReham, isMuted, setMuted, unlockSpeech } from './lib/speech';
@@ -155,7 +156,7 @@ function AuthScreen({ onAuthed, storageError, lite3D }) {
         )}
         <div className="card">
           <h3>What&apos;s inside</h3>
-          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Pronunciation Level-Up<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Reham<br />• Certificates at 70%+ per level (30 of 43 lessons), printable reports</p>
+          <p className="muted">• 5 levels (A1–C1) × 6 skills — 215 lessons and 95 conversation scenarios, with spoken lessons and quizzes<br />• Phonics A–Z with voice practice<br />• Reham&apos;s Coach: 25-question bank, 5 per session, with assessment &amp; tips<br />• 5-stage Transcript Match<br />• Live Talk, Study Groups, Live Call Room with Reham, and a real 2–4 person call room<br />• Teacher Interview practice with Reham<br />• Certificates at 70%+ per level (30 of 43 lessons), printable reports</p>
         </div>
       </div>
     </div>
@@ -544,7 +545,7 @@ function HomeTab({ user, progress, goTab, lite3D, accent }) {
       <div className="card">
         <h2>Today with Reham</h2>
         <p className="muted">Ready when you are, {first} — one question, one stage, one chat.</p>
-        <p className="muted">• Answer one Coach question (Coach tab)<br />• Finish one Pronunciation Level-Up stage<br />• Join a Live Talk conversation (Live tab)</p>
+        <p className="muted">• Answer one Coach question (Coach tab)<br />• Finish one Transcript Match stage<br />• Join a Live Talk conversation (Live tab)</p>
         <button className="btn block" onClick={() => goTab('coach')}>Talk to Reham →</button>
       </div>
     </div>
@@ -572,7 +573,7 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
   function record(setText) {
     coachAudio.stop();
     const r = getRecognizer();
-    if (!r) { setText('Voice recognition is not available in this browser — please type your answer.'); return; }
+    if (!r) { setCoachErr('Voice recognition is not available in this browser. Type your answer instead.'); return; }
     setListening(true);
     r.onresult = (e) => { setText(e.results[0][0].transcript); setAnswerVia('voice'); setAnswerConf(typeof e.results[0][0].confidence === 'number' ? e.results[0][0].confidence : null); setListening(false); };
     r.onerror = () => { setListening(false); };
@@ -582,21 +583,28 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
   async function assess() {
     if (!answer.trim()) { setCoachErr('Type or say your answer first.'); return; }
     setCoachErr('');
-    const a = assessAnswer(answer, q.q, q.model, answerVia, answerConf);
+    const text = answer.trim().slice(0, 500);
+    const a = assessAnswer(text, q.q, q.model, answerVia, answerConf);
     setResult(a);
     try {
-      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'coach', level, skill: 'Speaking', score: a.overall, detail: { question: q.q, model: q.model, answer: answer.slice(0, 500), via: answerVia, confidence: answerConf, cefr: a.cefr } }) });
+      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'coach', level, skill: 'Speaking', score: a.overall, detail: { question: q.q, model: q.model, answer: text, via: answerVia, confidence: answerConf, cefr: a.cefr } }) });
       refresh();
     } catch (e) {}
   }
   function tryStage() {
     coachAudio.stop();
     const r = getRecognizer();
-    if (!r) { setStageHeard('Voice recognition is not available — read the sentence aloud three times, then tap “I practised it”.'); return; }
+    if (!r) { setStageHeard('Voice recognition is unavailable. Listen to the example and repeat it out loud to practise without a score.'); return; }
     setListening(true);
     r.onresult = async (e) => {
       const transcript = e.results[0][0].transcript;
-      setStageHeard(`I heard: “${transcript}”`);
+      const confidence = e.results[0][0].confidence;
+      if (!transcript?.trim() || (confidence > 0 && confidence < 0.35)) {
+        setStageScore(null); setListening(false);
+        setStageHeard(transcript?.trim() ? `Recognized words: “${transcript}”. Could not assess. Try again.` : 'Could not assess. Try again.');
+        return;
+      }
+      setStageHeard(`Recognized words: “${transcript}”`);
       setListening(false);
       try {
         const d = await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'pron', level, skill: 'Pronunciation', score: 0, detail: { stage, transcript } }) });
@@ -616,7 +624,7 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
       <div className="card">
         <div className="avatar-wrap">
           <Mia3D size={76} lite={lite3D} expression={result ? (result.overall >= 90 ? 'celebrate' : result.overall >= 70 ? 'correct' : result.overall < 40 ? 'wrong' : 'smile') : 'smile'} />
-          <div><h2 style={{ margin: 0 }}>Coach Reham</h2><p className="muted" style={{ margin: '4px 0' }}>Answer my questions by voice or typing, {first}. I will assess your pronunciation, fluency, grammar and vocabulary — and estimate your level.</p></div>
+          <div><h2 style={{ margin: 0 }}>Coach Reham</h2><p className="muted" style={{ margin: '4px 0' }}>Answer my questions by voice or typing, {first}. I give rough feedback on the text you enter or the words your browser recognizes. I do not measure pronunciation or speaking fluency.</p></div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
           {LEVELS.map((lv) => (<button key={lv} className={`btn btn-sm ${level === lv ? '' : 'ghost'}`} onClick={() => { coachAudio.stop(); setLevel(lv); setQi(0); setResult(null); setAnswer(''); }}>{lv}</button>))}
@@ -634,28 +642,27 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
         {coachErr && <div className="error">{coachErr}</div>}
         {result && (
           <div style={{ marginTop: 14 }}>
-            <h3>Reham&apos;s assessment for {first} — {result.overall}/100 • Estimated level: {result.cefr}{result.rough ? ' (rough estimate — typed answer)' : ''}</h3>
+            <h3>Reham&apos;s assessment for {first} — {result.overall}/100 • Estimated level: {result.cefr} (rough text-based estimate)</h3>
             {result.gibberish && <div className="error">That answer did not read as English, so it scored near 0. Try 2–3 real sentences about the question.</div>}
-            {result.pronunciation === null ? (
-              <p className="small">Pronunciation is not assessed for typed answers — it is only assessed from real speech. Answer by voice to get a pronunciation score.</p>
-            ) : null}
-            {[['Pronunciation', result.pronunciation], ['Fluency', result.fluency], ['Grammar', result.grammar], ['Vocabulary', result.vocabulary]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
+            <p className="small">Pronunciation and spoken fluency: not assessed.{result.mode === 'voice' && <> Recognized words: “{answer.trim().slice(0, 500)}”</>}</p>
+            <p className="small">Text-based estimates: grammar uses sentence and connector patterns; vocabulary uses recognized words. These are practice hints, not teacher grades.</p>
+            {[['Grammar patterns', result.grammar], ['Vocabulary', result.vocabulary]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
               <div key={lbl} className="meter-row"><span className="lbl">{lbl}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
             ))}
             <p className="muted"><b>Model answer:</b> “{q.model}”</p>
             <button className="btn soft btn-sm" onClick={() => playCoach('model', `${level}-${qi + 1}-model`)}>{coachAudio.label('model', '🔊 Hear the model answer')}</button>
             <ul>{result.tips.map((t, i) => <li key={i} className="small">{t}</li>)}</ul>
-            <p className="small">Reham&apos;s tip for {first}: {q.tip}</p>
+            <details className="small"><summary>Prompt guide</summary>{q.tip}</details>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn btn-sm" onClick={() => onReport({ title: 'Reham Coach Assessment', score: result.overall, rows: [['Level', level], ['Question', q.q], ['Your answer', answer.slice(0, 200)], ['Overall', `${result.overall} / 100`], ['Estimated CEFR', `${result.cefr}${result.rough ? ' (rough — typed answer)' : ''}`], ['Pronunciation', result.pronunciation === null ? 'Not assessed (typed answer)' : `${result.pronunciation} / 100`], ['Fluency', result.fluency], ['Grammar', result.grammar], ['Vocabulary', result.vocabulary]], strengths: result.overall >= 70 ? ['You answered in full sentences.'] : ['You tried the question — that is how speaking improves.'], improvements: result.tips.slice(0, 2), tips: result.tips })}>📄 Print report</button>
+              <button className="btn btn-sm" onClick={() => onReport({ title: 'Reham Coach Assessment', score: result.overall, rows: [['Level', level], ['Question', q.q], ['Your answer', answer.slice(0, 200)], ['Overall', `${result.overall} / 100`], ['Estimated CEFR', `${result.cefr}$ (rough text-based estimate)`], ['Pronunciation and spoken fluency', 'Not assessed'], ['Grammar', result.grammar], ['Vocabulary', result.vocabulary]], strengths: result.overall >= 70 ? ['You answered in full sentences.'] : ['You tried the question — that is how speaking improves.'], improvements: result.tips.slice(0, 2), tips: result.tips })}>📄 Print report</button>
               <button className="btn ghost btn-sm" onClick={() => { coachAudio.stop(); setQi((qi + 1) % 5); setResult(null); setAnswer(''); setAnswerVia('typed'); setAnswerConf(null); setCoachErr(''); }}>Next question →</button>
             </div>
           </div>
         )}
       </div>
       <div className="card">
-        <h2>🗣️ Pronunciation Level-Up — 5 stages</h2>
-        <p className="muted">Score 70+ to unlock the next stage. Your best scores are saved.</p>
+        <h2>🗣️ Transcript Match — 5 stages</h2>
+        <p className="muted">Match 70% of the target words to unlock the next stage. This compares text, not pronunciation.</p>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {PRON_STAGES.map((s) => {
             const unlocked = s.stage === 1 || (best[String(s.stage - 1)] || 0) >= 70;
@@ -671,14 +678,14 @@ function CoachTab({ user, progress, refresh, onReport, lite3D }) {
         <p style={{ fontSize: 16, fontWeight: 600 }}>“{st.text}”</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-sm" onClick={() => playCoach('stage', `stage-${st.stage}`)}>{coachAudio.label('stage', '🔊 Hear the example')}</button>
-          <button className="btn coral btn-sm" onClick={tryStage}>{listening ? '● Listening…' : '🎤 Say it & get scored'}</button>
+          <button className="btn coral btn-sm" onClick={tryStage}>{listening ? '● Listening…' : '🎤 Check transcript match'}</button>
         </div>
         {stageHeard && <p className="muted" style={{ marginTop: 8 }}>{stageHeard}</p>}
         {stageScore !== null && (
           <div style={{ marginTop: 10 }}>
             <p style={{ fontSize: 22, fontWeight: 900, color: stageScore >= 70 ? '#0f766e' : '#e11d48' }}>{stageScore} / 100 — {stageScore >= 70 ? '🎉 Stage passed! Next stage unlocked.' : 'Keep practising — listen again and try once more.'}</p>
             <p className="small">💡 {st.tip}</p>
-            <button className="btn btn-sm" onClick={() => onReport({ title: `Pronunciation Level-Up — Stage ${st.stage}`, score: stageScore, rows: [['Stage', `${st.stage} — ${st.title}`], ['Score', `${stageScore} / 100`], ['Best score', `${best[String(stage)] || stageScore} / 100`], ['Result', stageScore >= 70 ? 'Passed' : 'Keep practising']], strengths: stageScore >= 70 ? ['Clear sounds and good rhythm.'] : ['You practised out loud — that is how pronunciation improves.'], improvements: stageScore >= 70 ? ['Try the next stage.'] : ['Listen to Reham, then repeat slowly.'], tips: [st.tip] })}>📄 Print report</button>
+            <button className="btn btn-sm" onClick={() => onReport({ title: `Transcript Match — Stage ${st.stage}`, score: stageScore, rows: [['Stage', `${st.stage} — ${st.title}`], ['Score', `${stageScore} / 100`], ['Best score', `${best[String(stage)] || stageScore} / 100`], ['Result', stageScore >= 70 ? 'Passed' : 'Keep practising']], strengths: stageScore >= 70 ? ['The browser recognized most of the target words.'] : ['You practised out loud — that is how pronunciation improves.'], improvements: stageScore >= 70 ? ['Try the next stage.'] : ['Listen to Reham, then repeat slowly.'], tips: [st.tip] })}>📄 Print report</button>
           </div>
         )}
       </div>
@@ -839,9 +846,9 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
 
   function recordLine(setText) {
     const r = getRecognizer();
-    if (!r) { setText('Voice recognition is not available — type your line instead.'); return; }
+    if (!r) { setTalkErr('Voice recognition is not available. Type your line instead.'); return; }
     setListening(true);
-    r.onresult = (e) => { setText(e.results[0][0].transcript); setListening(false); };
+    r.onresult = (e) => { setText(e.results[0][0].transcript); setLineFeedback(null); setListening(false); };
     r.onerror = () => { setListening(false); };
     r.onend = () => setListening(false);
     r.start();
@@ -859,6 +866,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
         participation: Math.min(100, (base.participation || 0) + 12),
         _n: n,
       };
+      next._modalities = [...new Set([...(base._modalities || []), wasVoice ? 'voice' : 'typed'])];
       if (wasVoice && typeof a.pronunciation === 'number') next.pronunciation = avg(base.pronunciation, a.pronunciation);
       return next;
     });
@@ -931,12 +939,13 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     try { r.start(); } catch { finish('The browser could not start listening. Tap SPEAK to retry, or type in the chat.'); }
   }
   async function finishTalk(answeredOverride) {
-    const answered = (answeredOverride || answeredLines).length;
+    const attempts = answeredOverride || answeredLines;
+    const answered = attempts.length;
     const score = youLines ? Math.round((answered / youLines) * 100) : 0;
     setTalkResult({ score, answered, total: youLines });
     setTalkDone(true);
     try {
-      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'live', level: null, skill: 'Speaking', score, detail: { topic: talk.title, answered, total: youLines } }) });
+      await api('/api/progress', { method: 'POST', body: JSON.stringify({ type: 'live', level: null, skill: 'Speaking', score, detail: { topic: talk.title, answered, total: youLines, modalities: attempts.map(a => a.via) } }) });
       refresh();
     } catch (e) {}
   }
@@ -954,7 +963,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
     const feedback = overall >= 70 ? 'Wonderful speaking! You kept the conversation going and used good vocabulary. Keep it up!' : 'Good effort! You took part and tried new words. Practise the topic prompts again and speak a little more next time.';
     setInCall(false); setSpeaking(false);
     try {
-      const d = await api('/api/live/end', { method: 'POST', body: JSON.stringify({ groupId: groupId || null, topic, scores, feedback }) });
+      const d = await api('/api/live/end', { method: 'POST', body: JSON.stringify({ groupId: groupId || null, topic, scores, feedback, modalities: meters._modalities }) });
       setCallResult({ ...d.session, feedback });
       setCallPosted(!!d.posted);
       refresh();
@@ -1008,7 +1017,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             {line.who === 'You' && (
               <>
                 <label>Type your line</label>
-                <input className="input" value={talkText} onChange={(e) => setTalkText(e.target.value)} placeholder="Type your line here, or tap the microphone…" />
+                <input className="input" value={talkText} onChange={(e) => { setTalkText(e.target.value); setLineFeedback(null); }} placeholder="Type your line here, or tap the microphone…" />
               </>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1020,12 +1029,12 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
                   if (!said) { setTalkErr('Type or say your line first — Next stays locked until you practise this line.'); return; }
                   setTalkErr('');
                   if (!lineFeedback || lineFeedback.idx !== lineIdx) {
-                    const a = assessAnswer(said, line.text, line.text, heard.trim() ? 'voice' : 'typed');
-                    setLineFeedback({ idx: lineIdx, score: a.overall, tip: a.tips[0] || '', said });
+                    const a = assessScriptedTurn(said, line.text);
+                    setLineFeedback({ idx: lineIdx, score: a.score, tip: a.tip, said, via: talkText.trim() ? 'typed' : 'voice' });
                     return;
                   }
                 }
-                const nextAnswered = line.who === 'You' && !answeredLines.includes(lineIdx) ? [...answeredLines, lineIdx] : answeredLines;
+                const nextAnswered = line.who === 'You' && !answeredLines.some(a => a.idx === lineIdx) ? [...answeredLines, lineFeedback] : answeredLines;
                 setAnsweredLines(nextAnswered);
                 setLineFeedback(null);
                 if (lineIdx + 1 < talk.lines.length) { setLineIdx(lineIdx + 1); setHeard(''); setTalkText(''); } else finishTalk(nextAnswered);
@@ -1034,7 +1043,7 @@ function LiveTab({ user, groups, refresh, onReport, lite3D, onToggleLite }) {
             {talkErr && <div className="error">{talkErr}</div>}
             {lineFeedback && lineFeedback.idx === lineIdx && (
               <div className={lineFeedback.score >= 70 ? 'success' : 'notice'} style={{ marginTop: 10 }}>
-                💬 <b>Reham&apos;s feedback for {first} on your line ({lineFeedback.score}/100):</b> {lineFeedback.tip}
+                💬 <b>Reham&apos;s feedback for {first} on your line{lineFeedback.score === null ? '' : ` (${lineFeedback.score}/100 model-line match)`}:</b> {lineFeedback.tip}
                 <div className="small" style={{ marginTop: 4 }}>You said: “{lineFeedback.said}” — target line: “{line.text}”</div>
               </div>
             )}
@@ -1425,7 +1434,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
     api('/api/live/history').then((d) => setLive(d.liveSessions || [])).catch(() => {});
   }, []);
   const certs = progress?.certificates || [];
-  const history = progress?.history || [];
+  const history = (progress?.history || []).map(h => ({ ...h, ...classifyAttempt(h) }));
   const perSkill = {};
   for (const h of history) {
     if (h.skill) { perSkill[h.skill] = perSkill[h.skill] || []; perSkill[h.skill].push(h.score); }
@@ -1440,7 +1449,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
           <div className="stat"><b>{certs.length}</b><span>Certificates</span></div>
         </div>
         <PlacementTest progress={progress} refresh={refresh} />
-        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'), wp = grp('pattern:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Level and quick checks</b><br />🎯 Placement: {progress?.placement ? `${progress.placement.level} (${progress.placement.correct} of ${progress.placement.n} right)` : 'not taken yet'}<br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />🧩 Word patterns: {wp.n} checked{wp.avg !== null ? ` · best average ${wp.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}<br />🎤 Say-it practice: {(() => { const v = Object.values(progress?.speak || {}).filter((x) => typeof x === 'number'); return v.length ? `${v.length} words · best average ${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}% (approximate, recognition-based)` : 'not tried yet'; })()}</div>); })()}
+        {(() => { const ck = progress?.checks || {}; const grp = (pre) => { const v = Object.entries(ck).filter(([k]) => k.startsWith(pre)).map(([, x]) => x); return { n: v.length, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null }; }; const ph = grp('phonics:'), gr = grp('grammar:'), wp = grp('pattern:'); return (<div className="notice" style={{ margin: '8px 0' }}><b>Level and quick checks</b><br />🎯 Placement: {progress?.placement ? `${progress.placement.level} (${progress.placement.correct} of ${progress.placement.n} right)` : 'not taken yet'}<br />🔤 Sounds: {ph.n} of 44 done{ph.avg !== null ? ` · best average ${ph.avg}%` : ''}<br />🧩 Word patterns: {wp.n} checked{wp.avg !== null ? ` · best average ${wp.avg}%` : ''}<br />📘 Grammar: {gr.n} rules checked{gr.avg !== null ? ` · best average ${gr.avg}%` : ''}<br />🎤 Say-it transcript match: {(() => { const v = Object.values(progress?.speak || {}).filter((x) => typeof x === 'number'); return v.length ? `${v.length} words · best average ${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}% (approximate, recognition-based)` : 'not tried yet'; })()}</div>); })()}
         <h3>Per-level progress</h3>
         {LEVELS.map((lv) => {
           const comp = levelCompletion(progress, lv);
@@ -1500,11 +1509,11 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
         ))}
       </div>
       <div className="card">
-        <h2>🗣️ Speaking history</h2>
+        <h2>📝 Practice history</h2>
         {history.length === 0 && <p className="muted">Your lessons, coach answers, live talks and interviews will appear here.</p>}
         {history.slice(0, 15).map((h, i) => (
           <div key={i} className="lesson-row">
-            <div><b>{h.type}</b><div className="small">{h.level || ''} {h.skill || ''} • {new Date(h.at).toLocaleDateString()}</div></div>
+            <div><b>{h.type}</b><div className="small">{h.level || ''} {h.skill} · {h.modality === 'unknown' ? 'input not recorded' : h.modality} • {new Date(h.at).toLocaleDateString()}</div></div>
             <span className="score">{h.score}/100</span>
           </div>
         ))}
@@ -1674,4 +1683,4 @@ export default function Home() {
       {report && <Report title={report.title} user={user} score={report.score} rows={report.rows || []} strengths={report.strengths} improvements={report.improvements} tips={report.tips} footer={report.footer} onClose={() => setReport(null)} />}
     </div>
   );
-    }
+}
