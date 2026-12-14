@@ -1,3 +1,4 @@
+import { summarizeModality } from '../../../lib/attempt';
 import { requireUser, isStorageError, storageErrorResponse } from '../../../lib/auth';
 import { mutateDb, ensureProgress, awardXp, isGroupMember } from '../../../lib/db';
 export const dynamic = 'force-dynamic';
@@ -5,7 +6,7 @@ export async function POST(req) {
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
-    const { groupId, topic, scores, feedback } = await req.json();
+    const { groupId, topic, scores, feedback, modalities } = await req.json();
     if (!topic) return Response.json({ error: 'topic_required' }, { status: 400 });
     // Only numeric scores 0–100 count; a call with no real interaction
     // (no scores at all) is not saved as a scored session.
@@ -19,7 +20,7 @@ export async function POST(req) {
       const p = ensureProgress(db, auth.user.id);
       const session = { id: `live_${Date.now()}`, topic, groupId: groupId || null, scores: clean, overall, feedback: feedback || '', at: new Date().toISOString() };
       p.liveSessions.unshift(session);
-      awardXp(p, Math.round(overall / 10), { type: 'live', level: null, skill: 'Speaking', score: overall, detail: { topic } });
+      awardXp(p, Math.round(overall / 10), { type: 'call', modality: summarizeModality(Array.isArray(modalities) ? modalities.slice(0, 2) : []), level: null, skill: 'Call practice', score: overall, detail: { topic } });
       // Post to the group feed ONLY if the caller is actually a member
       // of that group. The client must only claim it when posted=true.
       let posted = false;
