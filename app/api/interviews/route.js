@@ -1,3 +1,4 @@
+import { summarizeModality } from '../../lib/attempt';
 import { requireUser, isStorageError, storageErrorResponse } from '../../lib/auth';
 import { mutateDb, ensureProgress, awardXp } from '../../lib/db';
 import { assessInterviewAnswer } from '../../lib/assess';
@@ -81,7 +82,7 @@ export async function POST(req) {
       const p = ensureProgress(db, auth.user.id);
       const r = { id: `iv_${Date.now()}`, subject, type: ivType, difficulty: ivDifficulty, overall, skills, perPhase: byPhase, tips, answers: scored, at: new Date().toISOString() };
       p.interviews.unshift(r);
-      awardXp(p, Math.round(overall / 10), { type: 'interview', level: null, skill: 'Interview', score: overall, detail: { subject } });
+      awardXp(p, Math.round(overall / 10), { type: 'interview', modality: summarizeModality(scored.filter(a => a.answer.trim()).map(a => a.via)), level: null, skill: 'Interview', score: overall, detail: { subject } });
       return r;
     });
     return Response.json({ interview: saved });
