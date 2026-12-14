@@ -67,7 +67,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
   if (phase === 'card') return (
     <div className="card" style={{ border: '2px solid var(--teal)', background: 'linear-gradient(150deg, var(--card), var(--tint))' }}>
       <h3 style={{ margin: '0 0 4px' }}>🎯 Find your level</h3>
-      {saved ? (<p style={{ margin: '4px 0' }}>Your level: <b>{saved.level} · {LNAME[saved.level]}</b> <span className="muted">· {new Date(saved.at).toLocaleDateString()}</span></p>) : (<p className="muted" style={{ margin: '4px 0' }}>A short test (about 12 minutes) of grammar, vocabulary, reading, listening and speaking (speaking needs a microphone and a browser that can listen). It gets harder when you do well and easier when you struggle, then it sets your level from A1 to C1.</p>)}
+      {saved ? (<p style={{ margin: '4px 0' }}>Estimated starting level: <b>{saved.level} · {LNAME[saved.level]}</b> <span className="muted">· {new Date(saved.at).toLocaleDateString()}</span></p>) : (<p className="muted" style={{ margin: '4px 0' }}>A short test (about 12 minutes) of grammar, vocabulary, reading, listening and speaking (speaking needs a microphone and a browser that can listen). It gets harder when you do well and easier when you struggle, then it suggests where to start from A1 to C1. It does not assess writing or certify proficiency.</p>)}
       <button className="btn btn-sm" onClick={start} style={{ marginTop: 6 }}>{saved ? 'Retake the test' : 'Start the test'}</button>
     </div>
   );
@@ -77,12 +77,12 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
       <div className="card" style={{ border: '2px solid #14b8a6' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ width: 110, height: 110, borderRadius: '50%', background: '#0f766e', color: '#fff', fontSize: 44, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px' }}>{pl?.level}</div>
-          <h3 style={{ margin: 0 }}>Your level: {LNAME[pl?.level]}</h3>
+          <h3 style={{ margin: 0 }}>Estimated starting level: {LNAME[pl?.level]}</h3>
           <p className="muted" style={{ margin: '4px 0' }}>{pl?.correct} of {pl?.n} right · saved to Progress and your reports</p>
         </div>
         {Object.entries(pl?.skills || {}).map(([k, v]) => (<div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}><span style={{ width: 90, fontWeight: 700, fontSize: 13 }}>{k}</span><div style={{ flex: 1, height: 12, background: 'var(--track)', borderRadius: 6 }}><div style={{ width: v + '%', height: 12, background: '#14b8a6', borderRadius: 6 }} /></div><span style={{ width: 62, fontSize: 12 }}>{v}% · {pl?.skillLevels?.[k] || ''}</span></div>))}
         {pl && pl.speakingTested === false && <p className="notice" style={{ margin: '4px 0', fontSize: 13 }}>Speaking was not tested (no microphone or speech recognition), so this level is the average of the other four skills. Retake on Chrome with the microphone allowed to include speaking.</p>}
-        {pl?.speakingTested && <p className="muted" style={{ fontSize: 12.5, margin: '4px 0' }}>Speaking is scored from what your browser heard, so it is approximate.</p>}
+        {pl?.speakingTested && <p className="muted" style={{ fontSize: 12.5, margin: '4px 0' }}>The speaking item checks recognized words only. Pronunciation and spoken fluency were not assessed.</p>}
         {pl?.capped && <p className="muted" style={{ fontSize: 13, margin: '4px 0' }}>Your skills are far apart. Your level is their average, so practise your weakest skill to move up.</p>}
         <p className="muted" style={{ fontSize: 13 }}>Learn and Grammar now open at {pl?.level}. You can still pick any level. </p>
         <button className="btn btn-sm" onClick={() => setPhase('card')}>Done</button>
