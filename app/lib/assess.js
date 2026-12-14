@@ -139,17 +139,16 @@ export function assessTyped(text, question, model) {
   const overall = Math.min(cap, Math.round(((content + grammar + vocabulary + fluency) / 4) * relevanceFactor));
   const cefr = overall >= 85 ? 'C1' : overall >= 70 ? 'B2' : overall >= 55 ? 'B1' : overall >= 40 ? 'A2' : 'A1';
   const tips = [];
-  if (a.offTopic) tips.push('That answer is not about the question — read the question again and answer that topic.');
-  else if (overall < 55) tips.push('Good start — add more detail: give an example and a reason with "because".');
-  if (a.words < 10) tips.push('Try to answer in 2–3 full sentences — add a reason with "because".');
-  if (a.sentences < 2) tips.push('Use more than one sentence: add an example or a detail.');
-  if (!connectors(text)) tips.push('Join your ideas with "and", "but", "so" or "because".');
-  if (a.words >= 15 && !a.offTopic) tips.push('Great length! Now check your verb tenses — past for the past, "will" for the future.');
-  tips.push('Reham’s tip: speak a little every day, even for two minutes — fluency grows from practice, not perfection.');
+  const asksWhy = /\bwhy\b/i.test(question || '');
+  const givesReason = /\b(?:because|since|as)\s+\S+/i.test(text || '');
+  if (asksWhy && givesReason) tips.push('You gave a reason for your answer.');
+  else if (asksWhy) tips.push('Check that your answer explains why. You can give a reason in your own words.');
+  else tips.push('Compare your answer with the model. Different wording can still answer the question well.');
+  if (a.offTopic) tips.push('This text check found few words in common with the prompt. Check whether you answered the question; different wording can still be right.');
   return {
     mode: 'typed', pronunciation: null,
-    grammar: Math.min(grammar, Math.max(overall, 5)), vocabulary: Math.min(vocabulary, Math.max(overall, 5)),
-    fluency: Math.min(fluency, Math.max(overall, 5)), content: Math.min(content, Math.max(overall, 5)),
+    grammar: grammar, vocabulary: vocabulary,
+    fluency: fluency, content: content,
     overall, cefr, rough: true, gibberish: false, repeated: false, offTopic: a.offTopic, words: a.words, relevance: Math.round(a.relevance * 100), tips,
   };
 }
@@ -185,6 +184,15 @@ export function assessAnswer(text, question, model, via, confidence) {
 }
 
 // Interview: score one answer, penalising an answer reused for another question.
+// Scripted practice checks the model line, not general proficiency. A
+// different response may be appropriate; do not assign it a fabricated grade.
+export function assessScriptedTurn(answer, target) {
+  const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const line = normalize(answer);
+  if (line && line === normalize(target)) return { score: 100, tip: 'Your response matches the model line.' };
+  return { score: null, tip: 'Your wording differs from the model. It may still work here. Compare the two before you continue.' };
+}
+
 export function assessInterviewAnswer(text, question, model, via, previousAnswers = []) {
   const norm = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const repeated = (previousAnswers || []).some((p) => p && p.trim().toLowerCase().replace(/\s+/g, ' ') === norm);
