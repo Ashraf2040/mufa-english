@@ -211,7 +211,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
       <div style={{ height: 10, background: 'var(--track)', borderRadius: 6 }}><div style={{ height: 10, borderRadius: 6, background: '#0f766e', width: Math.round((asked.length / maxQ(order)) * 100) + '%' }} /></div>
       <p className="muted" style={{ margin: '6px 0' }}>Question {n} of {maxQ(order)} · {SKILL_NAME[cur.sk]}</p>
       {cur.sk === 'R' && <div className="notice" style={{ margin: '4px 0 8px' }}>{cur.text}</div>}
-      {cur.sk === 'L' && <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(cur.text); }} style={{ marginBottom: 8 }}>🔊 Listen (tap again to repeat)</button>}
+      {cur.sk === 'L' && <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(cur.text, undefined, { caption: 'Playing the listening clip. The transcript stays hidden during the test.' }); }} style={{ marginBottom: 8 }}>🔊 Listen (tap again to repeat)</button>}
       <div style={{ fontWeight: 800, fontSize: 16, margin: '6px 0' }}>{cur.q}</div>
       {isS ? (
         <div>
