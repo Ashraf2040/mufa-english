@@ -32,7 +32,7 @@ function HearBtn({ text, small }) {
     <button
       className="btn btn-sm ghost"
       style={{ padding: small ? '2px 8px' : undefined, fontSize: small ? 12 : undefined }}
-      onClick={() => { unlockSpeech(); speak(text); }}
+      onClick={() => { unlockSpeech(); speak(text, undefined, { caption: '' }); }}
       aria-label={`Hear: ${text}`}
     ><SpeakerIcon /></button>
   );
@@ -116,7 +116,7 @@ export default function VocabTab({ user, progress, initialLevel }) {
           <div key={g.topic} className="card" style={{ padding: '14px 16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <div style={{ fontWeight: 800 }}>{g.topic} <span className="muted" style={{ fontWeight: 600, fontSize: 12.5 }}>· {gKnown}/{g.words.length} known</span></div>
-              <button className="btn btn-sm" onClick={() => setPracticeTopic(practiceTopic === g.topic ? null : g.topic)}>{practiceTopic === g.topic ? 'Close practice' : '▶ Practice'}</button>
+              <button className="btn btn-sm" onClick={() => { stopSpeak(); setPracticeTopic(practiceTopic === g.topic ? null : g.topic); }}>{practiceTopic === g.topic ? 'Close practice' : '▶ Practice'}</button>
             </div>
             {practiceTopic === g.topic && (
               <Practice group={g} known={known} toggleKnown={toggleKnown} onClose={() => setPracticeTopic(null)} />
