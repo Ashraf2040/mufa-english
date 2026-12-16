@@ -1564,7 +1564,7 @@ export default function Home() {
     } catch (e) {}
     const onPrompt = (e) => { e.preventDefault(); setInstallEvt(e); };
     window.addEventListener('beforeinstallprompt', onPrompt);
-    const onSpeak = (e) => { if (e.detail && e.detail.text) setMiaCaption(e.detail.text); };
+    const onSpeak = (e) => { const d = e.detail; if (!d || !d.text) return; setMiaCaption(d.caption === undefined ? d.text : d.caption || ''); };
     window.addEventListener('mufa-mia-speaking', onSpeak);
     return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('mufa-mia-speaking', onSpeak); };
   }, []);
