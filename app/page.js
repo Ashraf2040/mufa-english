@@ -26,6 +26,7 @@ import dialogueAudio from './data/dialogueAudio.json';
 import dialogueAudioUs from './data/dialogueAudioUs.json';
 import PhonicsTab from './components/PhonicsTab';
 import GrammarTab from './components/GrammarTab';
+import VocabTab from './components/VocabTab';
 import PlacementTest from './components/PlacementTest';
 import IeltsTab from './components/ielts/IeltsTab';
 
@@ -298,7 +299,7 @@ function LessonPlayer({ lesson, user, onDone, onClose, onReport, lite3D }) {
   );
 }
 
-function LearnTab({ user, progress, refresh, onReport, lite3D }) {
+function LearnTab({ user, progress, refresh, onReport, lite3D, onOpenVocab }) {
   const [level, setLevel] = useState(progress?.placement?.level || 'A1');
   useEffect(() => { if (progress?.placement?.level) setLevel(progress.placement.level); }, [progress?.placement?.at]);
   const [skill, setSkill] = useState('Listening');
@@ -350,6 +351,7 @@ function LearnTab({ user, progress, refresh, onReport, lite3D }) {
       </div>
       <div className="card" style={{ marginTop: 14 }}>
         <h3>{level} — {LEVEL_INFO[level].name}</h3>
+        <button className="btn ghost btn-sm" style={{ marginBottom: 10 }} onClick={() => onOpenVocab && onOpenVocab(level)}>📖 Vocabulary for {level} — word groups with Arabic translation</button>
         <div className="skill-grid">
           {SKILLS.map((s) => (
             <button key={s} className={`skill-btn ${skill === s ? 'sel' : ''}`} onClick={() => setSkill(s)}>
@@ -1535,6 +1537,7 @@ export default function Home() {
   const [progress, setProgress] = useState(null);
   const [groups, setGroups] = useState([]);
   const [report, setReport] = useState(null);
+  const [vocabLevel, setVocabLevel] = useState(null);
   const [ttsError, setTtsError] = useState('');
   const [lite3D, setLite3D] = useState(false);
   const [dark, setDark] = useState(false);
@@ -1671,12 +1674,13 @@ export default function Home() {
       {ttsError && <div className="main" style={{ paddingBottom: 0 }}><div className="error" role="alert">🔇 {ttsError} <button className="btn ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => setTtsError('')}>Dismiss</button></div></div>}
       <div className="main">
         {tab === 'home' && <HomeTab accent={accent} user={user} progress={progress} goTab={setTab} lite3D={lite3D} />}
-        {tab === 'learn' && <LearnTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
+        {tab === 'learn' && <LearnTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} onOpenVocab={(lv) => { setVocabLevel(lv); setTab('vocab'); }} />}
         {tab === 'coach' && <CoachTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
         {tab === 'live' && <LiveTab user={user} groups={groups} refresh={refresh} onReport={setReport} lite3D={lite3D} onToggleLite={toggleLite3D} />}
         {tab === 'groups' && <GroupsTab user={user} groups={groups} refresh={refresh} onReport={setReport} />}
         {tab === 'progress' && <ProgressTab user={user} progress={progress} refresh={refresh} onReport={setReport} onUserChanged={setUser} />}
         {tab === 'grammar' && <GrammarTab user={user} progress={progress} refresh={refresh} />}
+        {tab === 'vocab' && <VocabTab user={user} progress={progress} initialLevel={vocabLevel} />}
         {tab === 'phonics' && <PhonicsTab user={user} progress={progress} refresh={refresh} />}
         {tab === 'interview' && <InterviewTab user={user} progress={progress} refresh={refresh} onReport={setReport} lite3D={lite3D} />}
         {tab === 'ielts' && <IeltsTab activeRef={ieltsActive} onReport={setReport} onHome={() => setTab('home')} />}
