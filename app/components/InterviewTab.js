@@ -192,7 +192,10 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   // Score + save one answer. A follow-up re-score REPLACES the pending
   // entry with the combined answer, so the report shows the full one.
   function recordAnswer(text, via, qObj, qiVal) {
-    const a = assessInterviewAnswer(text, qObj.q, qObj.model, via, answersRef.current.map((x) => x.answer));
+    const replaces = combineRef.current?.qi === qiVal && answersRef.current.length > 0;
+    const prior = replaces ? answersRef.current.slice(0, -1) : answersRef.current;
+    if (replaces && answersRef.current.at(-1).via !== via) via = 'typed';
+    const a = assessInterviewAnswer(text, qObj.q, qObj.model, via, prior.map((x) => x.answer));
     setFeedback(a);
     const entry = { q: qObj.q, phase: qObj.phase, answer: text, model: qObj.model, via, score: a.overall };
     let nextAnswers;
@@ -532,9 +535,22 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
   }
   if (result) {
     const fin = finalIv || result;
+    const typeLabel = INTERVIEW_TYPES.find((t) => t.id === fin.type)?.label || 'Interview';
+    const answered = fin.answers.filter((a) => (a.answer || '').trim());
+    const completion = `${answered.length} of ${questions.length} questions answered`;
+    const hasFinal = Number.isFinite(fin.final) && Boolean(fin.quiz);
+    const hasVoice = answered.some((a) => a.via === 'voice');
+    const skillRows = [
+      ['Grammar', fin.skills.grammar],
+      ['Vocabulary', fin.skills.vocabulary],
+      ['Pronunciation (transcript estimate)', hasVoice ? fin.skills.pronunciation : null],
+    ];
+    const voiceNote = hasVoice
+      ? 'Pronunciation is estimated from speech transcripts only. Spoken fluency and confidence are not assessed.'
+      : 'Your answers were typed. Pronunciation, spoken fluency and confidence were not assessed.';
     return (
       <div className="card center">
-        {fin.quiz && (
+        {hasFinal && (
           <div className="card" style={{ background: 'var(--tint)' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>FINAL EVALUATION</div>
             <p style={{ fontSize: 44, fontWeight: 900, color: 'var(--accent)', margin: '4px 0' }}>{fin.final} / 100</p>
@@ -543,20 +559,21 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
             <p className="small muted">Quiz: {fin.quiz.correct} of {fin.quiz.total} correct.</p>
           </div>
         )}
-        {!fin.quiz && <p className="small muted">Quiz skipped, so this is the interview score only.</p>}
+        {!hasFinal && <p className="small muted">Quiz not completed, so this is the interview score only.</p>}
         <div style={{ fontSize: 44 }}>🎓</div>
-        <h2>Interview complete!</h2>
+        <h2>{answered.length === questions.length ? 'Interview complete' : 'Interview ended early'}</h2>
+        <p className="small muted">{completion}. This is estimated practice feedback, not a certification or hiring assessment.</p>
         <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Reham • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
-        <p style={{ fontSize: 34, fontWeight: 900, color: 'var(--accent)' }}>{result.overall} / 100</p>
+        <p style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent)' }}>Interview score: {result.overall} / 100</p>
         {Object.entries(result.perPhase).map(([k, v]) => (
           <div key={k} className="meter-row"><span className="lbl">{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
         ))}
         <div style={{ textAlign: 'left' }}>
           <h3>Skills</h3>
-          {Object.entries(result.skills).filter(([, v]) => typeof v === 'number').map(([k, v]) => (
+          {skillRows.filter(([, v]) => Number.isFinite(v)).map(([k, v]) => (
             <div key={k} className="meter-row"><span className="lbl" style={{ textTransform: 'capitalize' }}>{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
           ))}
-          {result.skills.pronunciation === null && <p className="small">Pronunciation was not assessed — your answers were typed. Answer by voice to get a pronunciation score.</p>}
+          <p className="small">{voiceNote}</p>
           <h3>Question by question</h3>
           {result.answers.map((a, i) => (
             <details key={i} className="small" style={{ marginBottom: 6, textAlign: 'left', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px' }}>
@@ -575,7 +592,24 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           <ul>{result.tips.map((t, i) => <li key={i} className="small">{t}</li>)}</ul>
           <p className="small muted">Voice recordings stay on this device for this session only — they are never uploaded.</p>
         </div>
-        <button className="btn block" onClick={() => onReport({ title: `${(INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'} Report — ${result.subject}`, score: result.overall, rows: [['Type', (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) || 'Interview'], ['Subject', result.subject], ['Difficulty', result.difficulty === 'challenging' ? 'Challenging' : 'Standard'], ['Interviewer', 'Reham (HR)'], ['Overall', `${result.overall} / 100`], ...Object.entries(result.perPhase).map(([k, v]) => [`Phase: ${k}`, `${v} / 100`]), ...Object.entries(result.skills).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k[0].toUpperCase() + k.slice(1), `${v} / 100`])], strengths: result.overall >= 70 ? ['Confident, clear answers with good examples.', 'Strong structure across all phases.'] : ['You completed every question of the interview.'], improvements: ['Add a concrete example to every answer.', 'Practise the follow-up questions — detail wins interviews.'], tips: result.tips })}>📄 View / Print Report</button>
+        <button className="btn block" onClick={() => onReport({
+          title: `${typeLabel} Practice Report: ${fin.subject}`,
+          rows: [
+            ['Subject', fin.subject],
+            ['Difficulty', fin.difficulty === 'challenging' ? 'Challenging' : 'Standard'],
+            ['Interview questions', completion],
+            ...(hasFinal ? [
+              ['Final evaluation', `${fin.final} / 100`],
+              ['Interview (60%)', `${fin.overall} / 100`],
+              [`${fin.quiz.subject} quiz (40%)`, `${fin.quiz.pct} / 100 (${fin.quiz.correct} of ${fin.quiz.total} correct)`],
+            ] : [['Interview score only', `${fin.overall} / 100`], ['Subject quiz', 'Not completed']]),
+            ...Object.entries(fin.perPhase).map(([k, v]) => [`Phase: ${k}`, `${v} / 100`]),
+            ...skillRows.filter(([, v]) => Number.isFinite(v)).map(([label, v]) => [label, `${v} / 100`]),
+            ['Assessment limits', voiceNote],
+          ],
+          tips: fin.tips,
+          footer: 'Estimated practice feedback, not a certification or hiring assessment.',
+        })}>📄 View / Print Report</button>
         <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => { stopAll(); releaseMic(); setResult(null); setFinalIv(null); setSkipQuiz(false); setStarted(false); setSubject(''); setIvType('teaching'); setDifficulty('standard'); setQi(0); qiRef.current = 0; setAnswers([]); answersRef.current = []; setAnswer(''); setFeedback(null); setFlow('idle'); setStageBoth('questions'); }}>Practise again</button>
       </div>
     );
@@ -751,8 +785,8 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
           {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall >= 25 && feedback.overall < 55 && <div className="notice">A fair start — now add more detail: give an example and a reason, then read the model answer below.</div>}
           {feedback.offTopic && <div className="error">That answer is not about the question — read the question again and answer that topic.</div>}
           {feedback.gibberish && <div className="error">That answer did not read as English, so it scored near 0. Answer in full, real sentences.</div>}
-          {feedback.pronunciation === null && <p className="small">Pronunciation is not assessed for typed answers — it is only scored from real speech.</p>}
-          {[['Pronunciation', feedback.pronunciation], ['Fluency', feedback.fluency], ['Grammar', feedback.grammar], ['Vocabulary', feedback.vocabulary]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
+          {feedback.pronunciation === null && <p className="small">Typed answer: pronunciation, spoken fluency and confidence are not assessed.</p>}
+          {[['Pronunciation (transcript estimate)', feedback.pronunciation], ['Grammar', feedback.grammar], ['Vocabulary', feedback.vocabulary]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
             <div key={lbl} className="meter-row"><span className="lbl">{lbl}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
           ))}
           <p className="muted"><b>Model answer:</b> “{q.model}”</p>
