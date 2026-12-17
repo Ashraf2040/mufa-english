@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PLEVELS, SKILL_NAME, START_PTRS, ORDER4, ORDER5, maxQ, byId, nextQuestion, nextPtrs, isRight } from '../data/placement';
 import { speak, unlockSpeech, getRecognizer, srSupported, stopSpeak } from '../lib/speech';
@@ -20,7 +20,8 @@ function PlacementReportContent({ result }) {
     const score = result.skills?.[skill];
     return { key, skill, level, index: PLEVELS.indexOf(level), score: Number.isFinite(score) && score >= 0 && score <= 100 ? score : null };
   });
-  const assessed = rows.filter(({ key }) => key !== 'S' || result.speakingTested === true);
+  const listeningExcluded = result.listeningTested === false;
+  const assessed = rows.filter(({ key }) => (key !== 'S' || result.speakingTested === true) && (key !== 'L' || !listeningExcluded));
   const excluded = result.speakingTested === false;
   const complete = (excluded || result.speakingTested === true) && assessed.every(({ index, score }) => index >= 0 && score !== null);
   // Show the historical result as saved. Only explain its exact calculation when the saved inputs agree.
@@ -43,7 +44,7 @@ function PlacementReportContent({ result }) {
           <thead><tr><th scope="col">Skill</th><th scope="col">Items correct</th><th scope="col">Estimated level</th></tr></thead>
           <tbody>{rows.map(({ key, skill, level, index, score }) => (
             <tr key={key}><th scope="row">{key === 'S' ? 'Speaking (repeat aloud)' : skill}</th>
-              {key === 'S' && excluded ? <td colSpan={2}>Not assessed</td> : <><td>{score === null ? 'Not saved' : `${score}%`}</td><td>{index < 0 ? 'Not saved' : level}</td></>}
+              {((key === 'S' && excluded) || (key === 'L' && listeningExcluded)) ? <td colSpan={2}>Not assessed</td> : <><td>{score === null ? 'Not saved' : `${score}%`}</td><td>{index < 0 ? 'Not saved' : level}</td></>}
             </tr>
           ))}</tbody>
         </table>
@@ -53,7 +54,8 @@ function PlacementReportContent({ result }) {
         <p>Question difficulty adjusts separately for each skill. A skill's estimated level is the highest level at which at least half of its items were correct, or A1 if none met that mark. Percentages describe the items you got, which can vary in difficulty.</p>
         <p>Each assessed skill level counts equally. MUFA averages the level numbers (A1 = 0, A2 = 1, B1 = 2, B2 = 3, C1 = 4) and rounds down to the lower whole level.</p>
         {canExplain ? <p className="placement-calculation"><b>For this attempt:</b> ({assessed.map(({ index }) => index).join(' + ')}) ÷ {assessed.length} = {Number((sum / assessed.length).toFixed(2))} → <b>{result.level}</b></p> : <p>The exact breakdown is not available for this saved attempt.</p>}
-        {excluded && <p>Speaking was not assessed and did not count toward your level. The four other skills count equally.</p>}
+        {excluded && <p>Speaking was not assessed and did not count toward your level.</p>}
+        {listeningExcluded && <p>Listening was not assessed and did not count toward your level. Use a device that can play the questions if you want to include listening in a retake.</p>}
       </section>
       <section>
         <h3>What to practise next</h3>
@@ -122,9 +124,35 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
   const [heardNow, setHeardNow] = useState(null); // {alts, text}
   const [listening, setListening] = useState(false);
   const [smsg, setSmsg] = useState('');
+  const [audioState, setAudioState] = useState('idle');
+  const audioAttempt = useRef(0);
+  const audioDeadline = useRef(null);
+  useEffect(() => () => { ++audioAttempt.current; clearTimeout(audioDeadline.current); }, []);
+  const resetQuestionAudio = () => {
+    ++audioAttempt.current;
+    clearTimeout(audioDeadline.current);
+    setAudioState('idle');
+  };
+  const playQuestion = (item) => {
+    const attempt = ++audioAttempt.current;
+    setAudioState((v) => v === 'ready' ? v : 'playing');
+    clearTimeout(audioDeadline.current);
+    const done = (ok) => {
+      if (attempt !== audioAttempt.current) return;
+      ++audioAttempt.current;
+      clearTimeout(audioDeadline.current);
+      setAudioState((v) => ok || v === 'ready' ? 'ready' : 'unavailable');
+    };
+    audioDeadline.current = setTimeout(() => done(false), 45000);
+    unlockSpeech();
+    try {
+      speak(item.text, done, { caption: 'Playing the listening clip. The transcript stays hidden during the test.', quietFailure: true });
+    } catch { done(false); }
+  };
   const priorSet = useRef([]);
   const shownSet = useRef([]);
   const showQuestion = (item) => {
+    resetQuestionAudio();
     shownSet.current.push(item.id);
     try { window.localStorage.setItem(ROTATION_KEY, JSON.stringify(shownSet.current)); } catch { /* rotation still works in this component */ }
     setCur(item);
@@ -161,7 +189,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
       const a = { id: cur.id, heard: heardNow.alts };
       return advance([...asked, a], [...hist, { sk: 'S', lvIdx: PLEVELS.indexOf(it.lv), ok: isRight(it, a) }], it);
     }
-    if (pick < 0) return;
+    if (pick < 0 || (it.sk === 'L' && audioState !== 'ready')) return;
     const a = { id: cur.id, a: pick };
     return advance([...asked, a], [...hist, { sk: it.sk, lvIdx: PLEVELS.indexOf(it.lv), ok: isRight(it, a) }], it);
   };
@@ -174,16 +202,22 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
     r.onend = () => { setListening(false); if (!got) setSmsg((m) => m || 'I did not hear a word. Try again, or skip speaking.'); };
     try { r.start(); } catch (e) { setListening(false); setSmsg('Could not start the microphone. You can skip speaking.'); }
   };
-  // Skip speaking: drop every speaking answer, continue with the four other skills (no zero is counted).
-  const skipSpeaking = () => {
-    const o = ORDER4; setOrder(o); const kept = asked.filter((x) => byId(x.id)?.sk !== 'S'); const hk = hist.filter((x) => x.sk !== 'S');
-    setAsked(kept); setHist(hk); setHeardNow(null); setSmsg('');
-    const nq = nextQuestion(kept, ptrs, o, priorSet.current); if (!nq || kept.length >= maxQ(o)) return finish(kept); showQuestion(nq);
+  // Exclude the whole skipped skill, even if some earlier items were answered.
+  const skipSkill = (skill) => {
+    stopSpeak(); resetQuestionAudio();
+    const o = order.filter((key) => key !== skill); setOrder(o);
+    const kept = asked.filter((x) => byId(x.id)?.sk !== skill);
+    const hk = hist.filter((x) => x.sk !== skill);
+    setAsked(kept); setHist(hk); setPick(-1); setHeardNow(null); setSmsg('');
+    if (kept.length >= maxQ(o)) return finish(kept);
+    const nq = nextQuestion(kept, ptrs, o, priorSet.current);
+    if (!nq) return finish(kept);
+    showQuestion(nq);
   };
   if (phase === 'card') return (
     <div className="card" style={{ border: '2px solid var(--teal)', background: 'linear-gradient(150deg, var(--card), var(--tint))' }}>
       <h3 style={{ margin: '0 0 4px' }}>🎯 Find your level</h3>
-      {saved ? (<p style={{ margin: '4px 0' }}>Estimated starting level: <b>{saved.level} · {LNAME[saved.level]}</b> <span className="muted">· {new Date(saved.at).toLocaleDateString()}</span></p>) : (<p className="muted" style={{ margin: '4px 0' }}>A short test (about 12 minutes) of grammar, vocabulary, reading, listening and speaking (speaking needs a microphone and a browser that can listen). It gets harder when you do well and easier when you struggle, then it suggests where to start from A1 to C1. It does not assess writing or certify proficiency.</p>)}
+      {saved ? (<p style={{ margin: '4px 0' }}>Estimated starting level: <b>{saved.level} · {LNAME[saved.level]}</b> <span className="muted">· {new Date(saved.at).toLocaleDateString()}</span></p>) : (<p className="muted" style={{ margin: '4px 0' }}>A short test (about 12 minutes, up to 25 questions) of grammar, vocabulary, reading, listening and speaking (speaking needs a microphone and a browser that can listen). It gets harder when you do well and easier when you struggle, then it suggests where to start from A1 to C1. It does not assess writing or certify proficiency.</p>)}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {saved && <button className="btn btn-sm" onClick={() => { setRes(null); setPhase('result'); }}>View placement report</button>}
         <button className={`btn btn-sm${saved ? ' ghost' : ''}`} onClick={start}>{saved ? 'Retake the test' : 'Start the test'}</button>
@@ -221,7 +255,13 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
       <div style={{ height: 10, background: 'var(--track)', borderRadius: 6 }}><div style={{ height: 10, borderRadius: 6, background: '#0f766e', width: Math.round((asked.length / maxQ(order)) * 100) + '%' }} /></div>
       <p className="muted" style={{ margin: '6px 0' }}>Question {n} of {maxQ(order)} · {SKILL_NAME[cur.sk]}</p>
       {cur.sk === 'R' && <div className="notice" style={{ margin: '4px 0 8px' }}>{cur.text}</div>}
-      {cur.sk === 'L' && <button className="btn btn-sm" onClick={() => { unlockSpeech(); speak(cur.text, undefined, { caption: 'Playing the listening clip. The transcript stays hidden during the test.' }); }} style={{ marginBottom: 8 }}>🔊 Listen (tap again to repeat)</button>}
+      {cur.sk === 'L' && <div style={{ marginBottom: 8 }}>
+        <button className="btn btn-sm" onClick={() => playQuestion(cur)}>🔊 {audioState === 'unavailable' ? 'Try audio again' : 'Listen (tap again to repeat)'}</button>{' '}
+        <button className="btn btn-sm ghost" onClick={() => skipSkill('L')}>Continue without listening</button>
+        {audioState === 'unavailable' && <p role="status" className="notice" style={{ marginTop: 8 }}>Could not play this listening question. Try the audio again, or continue without listening. None of the listening questions will count if you skip this skill.</p>}
+        {audioState === 'idle' && <p className="small muted">Play the audio before answering. If you cannot hear it, continue without listening. Skipped listening will not count toward your level.</p>}
+        {audioState === 'playing' && <p className="small muted" role="status">Playing the question. You can answer when the audio ends.</p>}
+      </div>}
       <div style={{ fontWeight: 800, fontSize: 16, margin: '6px 0' }}>{cur.q}</div>
       {isS ? (
         <div>
@@ -233,12 +273,12 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
           {heardNow && <p style={{ margin: '4px 0' }}>Heard: <b>{heardNow.text || '(nothing clear)'}</b> <span className="muted">· tap Next, or the mic to try again</span></p>}
           {smsg && <p style={{ color: 'var(--badink)', margin: '4px 0' }}>{smsg}</p>}
           <p className="muted" style={{ fontSize: 12, margin: '4px 0' }}>Speaking is scored from what your browser's speech recognition heard, so it is approximate.</p>
-          <button className="btn btn-sm ghost" onClick={skipSpeaking}>Skip speaking (no microphone)</button>
+          <button className="btn btn-sm ghost" onClick={() => skipSkill('S')}>Skip speaking (no microphone)</button>
         </div>
       ) : cur.o.map((o, i) => (<button key={i} className="quiz-opt" onClick={() => setPick(i)} style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6, border: pick === i ? '2px solid var(--accent)' : '2px solid var(--tealline)', background: pick === i ? 'var(--tint2)' : 'var(--card)', borderRadius: 12, padding: '8px 12px', fontWeight: 600 }}>{o}</button>))}
       {err && <p style={{ color: 'var(--badink)' }}>{err}</p>}
-      <button className="btn" disabled={(isS ? !heardNow : pick < 0) || busy} onClick={next} style={{ marginTop: 8, width: '100%' }}>{busy ? 'Saving…' : 'Next'}</button>
-      <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>No going back. Take your best guess if unsure.</p>
+      <button className="btn" disabled={(isS ? !heardNow : pick < 0 || (cur.sk === 'L' && audioState !== 'ready')) || busy} onClick={next} style={{ marginTop: 8, width: '100%' }}>{busy ? 'Saving…' : 'Next'}</button>
+      <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>{cur.sk === 'L' && audioState !== 'ready' ? 'No going back.' : 'No going back. Take your best guess if unsure.'}</p>
     </div>
   );
     }
