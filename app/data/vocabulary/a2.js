@@ -18,7 +18,7 @@ export const A2 = [
       { w: 'pack', ar: 'يحزم', m: 'to put things into a bag or suitcase', ex: 'I pack my school bag after dinner.' },
       { w: 'leave', ar: 'يغادر', m: 'to go away from a place', ex: 'I leave home at seven every morning.' },
       { w: 'get ready', ar: 'يستعدّ', m: 'to prepare yourself for something', ex: 'I get ready for school after breakfast.' },
-      { w: 'shower', ar: 'يستحمّ بالدش', m: 'to wash your body under running water', ex: 'I shower after football practice.' },
+      { w: 'shower', ar: 'يستحمّ تحت ماء جارٍ', m: 'to wash your body under running water', ex: 'I shower after football practice.' },
       { w: 'set the table', ar: 'يجهّز المائدة', m: 'to put plates, cups, and other things on a table before a meal', ex: 'My brother helps me set the table for dinner.' },
       { w: 'tidy', ar: 'يرتّب', m: 'to make a place neat by putting things where they belong', ex: 'I tidy my desk on Saturdays.' },
     ],
@@ -105,6 +105,7 @@ export const A2 = [
       { w: 'dentist', ar: 'طبيب أسنان', m: 'a person who looks after and treats teeth', ex: 'I have an appointment with the dentist.' },
       { w: 'shop assistant', ar: 'بائع في متجر', m: 'a person who helps customers in a shop', ex: 'The shop assistant helped me find my size.' },
       { w: 'photographer', ar: 'مصوّر', m: 'a person who takes photographs, often as a job', ex: 'A photographer took our class photo.' },
+      { w: 'manager', ar: 'مدير', m: 'a person in charge of a team or business', ex: 'The shop manager helps the new workers.' },
     ],
   },
   {
@@ -147,6 +148,7 @@ export const A2 = [
       { w: 'practice', ar: 'يتدرّب', m: 'to do something again and again to get better at it', ex: 'I practice the piano after school.' },
       { w: 'concert', ar: 'حفل موسيقي', m: 'an event where people play or sing music for others', ex: 'Our class went to a concert last week.' },
       { w: 'team', ar: 'فريق', m: 'a group of people who play a sport or work together', ex: 'I am on the school basketball team.' },
+      { w: 'novel', ar: 'رواية', m: 'a long story in a book', ex: 'I read a novel about a family.' },
     ],
   },
   {

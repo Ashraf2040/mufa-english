@@ -8,6 +8,16 @@ import { speak, unlockSpeech, stopSpeak } from '../lib/speech';
 // kept separate from tests and checks. "Known" marks live in localStorage.
 
 const KNOWN_KEY = 'mufa-vocab-known';
+// A moved card keeps its browser-local mark. An explicit new mark wins.
+const MOVED_KNOWN_KEYS = [
+  ['B2:Business & work:company', 'A1:Around town:company'],
+  ['B2:Business & work:customer', 'A1:Around town:customer'],
+  ['B2:Business & work:manager', 'A2:Jobs:manager'],
+  ['C1:Arts & literature:novel', 'A2:Hobbies & free time:novel'],
+  ['C1:Professional life:deadline', 'B2:Business & work:deadline'],
+  ['C1:Global issues:crisis', 'B2:Society & issues:crisis'],
+  ['C1:Academic & abstract:implication', 'B2:Education & research:implication'],
+];
 
 // Inline SVG speaker (crisp on every device, no emoji-font dependency).
 function SpeakerIcon({ size = 15 }) {
@@ -21,7 +31,14 @@ function SpeakerIcon({ size = 15 }) {
 }
 
 function loadKnown() {
-  try { return JSON.parse(window.localStorage.getItem(KNOWN_KEY) || '{}'); } catch (e) { return {}; }
+  try {
+    const known = JSON.parse(window.localStorage.getItem(KNOWN_KEY) || '{}');
+    if (!known || typeof known !== 'object' || Array.isArray(known)) return {};
+    for (const [oldKey, newKey] of MOVED_KNOWN_KEYS) {
+      if (!Object.hasOwn(known, newKey) && Object.hasOwn(known, oldKey)) known[newKey] = known[oldKey];
+    }
+    return known;
+  } catch { return {}; }
 }
 function saveKnown(k) {
   try { window.localStorage.setItem(KNOWN_KEY, JSON.stringify(k)); } catch (e) {}

@@ -5,14 +5,11 @@ export const B2 = [
   {
     topic: 'Business & work',
     words: [
-      { w: 'company', ar: 'شركة', m: 'a business that sells goods or services', ex: 'The company opened a new office in Riyadh.' },
-      { w: 'customer', ar: 'عميل', m: 'a person who buys from a business', ex: 'The customer asked for a refund.' },
       { w: 'product', ar: 'منتج', m: 'something that a company makes and sells', ex: 'Their new product sells very well.' },
       { w: 'market', ar: 'سوق', m: 'the people who buy and sell a product', ex: 'The company is entering a new market.' },
       { w: 'profit', ar: 'ربح', m: 'the money a business keeps after paying its costs', ex: 'The shop made a good profit this year.' },
       { w: 'contract', ar: 'عقد', m: 'a written legal agreement', ex: 'Read the contract before you sign it.' },
       { w: 'employee', ar: 'موظف', m: 'a person who works for a company', ex: 'The company has fifty employees.' },
-      { w: 'manager', ar: 'مدير', m: 'a person who controls part of a business', ex: 'The manager holds a meeting every week.' },
       { w: 'market share', ar: 'حصّة سوقية', m: 'the portion of sales in a market made by one company or product', ex: 'The company gained market share by lowering delivery costs.' },
       { w: 'turnover', ar: 'مبيعات إجمالية', m: 'the total value of sales a business makes during a period', ex: 'The shop reported annual turnover of two million riyals.' },
       { w: 'supplier', ar: 'مورّد', m: 'a person or company that provides goods or services to a business', ex: 'We found a local supplier for the packaging.' },
@@ -21,6 +18,7 @@ export const B2 = [
       { w: 'forecast', ar: 'توقّع', m: 'a statement about what is likely to happen in the future', ex: 'The sales forecast shows slower growth next quarter.' },
       { w: 'launch', ar: 'يطلق منتجًا', m: 'to introduce a product or service to the public for the first time', ex: 'The company will launch its new service in May.' },
       { w: 'branch', ar: 'فرع', m: 'a local office or shop that is part of a larger organization', ex: 'The bank opened a branch near the station.' },
+      { w: 'deadline', ar: 'موعد نهائي', m: 'the time by which work must be finished', ex: 'We cannot miss the deadline.' },
     ],
   },
   {
@@ -42,6 +40,7 @@ export const B2 = [
       { w: 'citation', ar: 'إحالة مرجعية', m: 'a reference that points to the source of information or a quotation', ex: 'Add a citation for the figure you took from the report.' },
       { w: 'justify', ar: 'يبرّر', m: 'to give a good reason for a choice, action, or belief', ex: 'The report must justify its choice of method.' },
       { w: 'interpret', ar: 'يفسّر', m: 'to decide what information or results mean', ex: 'The two teams interpret the figures differently.' },
+      { w: 'implication', ar: 'نتيجة محتملة', m: 'a result that may follow from a decision or situation', ex: 'One implication of the new timetable is that some pupils may need to take an earlier bus.' },
     ],
   },
   {
@@ -105,6 +104,7 @@ export const B2 = [
       { w: 'accessibility', ar: 'إمكانية الوصول', m: 'how easily people, including those with disabilities, can use a place or service', ex: 'The museum improved accessibility by adding ramps and audio guides.' },
       { w: 'petition', ar: 'عريضة', m: 'a written request signed by people asking for a change', ex: 'Residents signed a petition for a safer crossing.' },
       { w: 'public services', ar: 'خدمات عامة', m: 'services provided for the community, often by the government', ex: 'The new plan aims to improve public services in rural areas.' },
+      { w: 'crisis', ar: 'أزمة', m: 'a time of great danger or difficulty', ex: 'The government acted quickly during the crisis.' },
     ],
   },
   {

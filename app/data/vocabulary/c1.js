@@ -11,7 +11,6 @@ export const C1 = [
       { w: 'criterion', ar: 'معيار', m: 'a standard used to judge something', ex: 'Price is only one criterion when choosing a school.' },
       { w: 'context', ar: 'سياق', m: 'the situation around something that helps you understand it', ex: 'You must read the word in context.' },
       { w: 'assumption', ar: 'افتراض', m: 'something you accept as true without proof', ex: 'His plan is based on a wrong assumption.' },
-      { w: 'implication', ar: 'تداعيات', m: 'a possible result or effect of an action', ex: 'The new law has serious implications for small businesses.' },
       { w: 'notion', ar: 'فكرة', m: 'a belief or idea about something', ex: 'She rejects the notion that money brings happiness.' },
       { w: 'paradigm', ar: 'نموذج فكري', m: 'a framework of ideas that shapes how people understand a subject', ex: 'The discovery challenged the dominant paradigm in the field.' },
       { w: 'underpin', ar: 'يدعم من الأساس', m: 'to provide the basis or support for an idea or system', ex: 'Several assumptions underpin the model used in the study.' },
@@ -68,7 +67,6 @@ export const C1 = [
   {
     topic: 'Arts & literature',
     words: [
-      { w: 'novel', ar: 'رواية', m: 'a long written story', ex: 'The novel tells the story of three generations.' },
       { w: 'poetry', ar: 'شعر', m: 'writing in lines that often have rhythm and beauty', ex: 'She writes poetry about the sea.' },
       { w: 'masterpiece', ar: 'تحفة فنية', m: 'a work of art of the highest quality', ex: 'The museum displays a masterpiece by a local artist.' },
       { w: 'critic', ar: 'ناقد', m: 'a person who judges art, books, or films', ex: 'Critics praised the director\'s new film.' },
@@ -135,7 +133,6 @@ export const C1 = [
       { w: 'sustainability', ar: 'استدامة', m: 'using resources without harming the future', ex: 'The company made sustainability a main goal.' },
       { w: 'inequality', ar: 'تفاوت', m: 'an unfair difference between groups of people', ex: 'Education helps reduce inequality.' },
       { w: 'diplomacy', ar: 'دبلوماسية', m: 'the work of managing relations between countries', ex: 'The crisis was solved through diplomacy.' },
-      { w: 'crisis', ar: 'أزمة', m: 'a time of great danger or difficulty', ex: 'The government acted quickly during the crisis.' },
       { w: 'aid', ar: 'مساعدات', m: 'help given to people in need', ex: 'The charity sends aid to poor regions.' },
       { w: 'reform', ar: 'إصلاح', m: 'a change made to improve a system', ex: 'The country needs education reform.' },
       { w: 'conflict', ar: 'صراع', m: 'a serious disagreement or fight', ex: 'The conflict affected millions of people.' },
@@ -154,7 +151,6 @@ export const C1 = [
     words: [
       { w: 'expertise', ar: 'خبرة متخصصة', m: 'deep knowledge in a particular field', ex: 'They hired her for her expertise in design.' },
       { w: 'mentor', ar: 'مرشد', m: 'an experienced person who guides someone less experienced', ex: 'Her mentor helped her plan her career.' },
-      { w: 'deadline', ar: 'موعد نهائي', m: 'the time by which work must be finished', ex: 'We cannot miss the deadline.' },
       { w: 'promotion', ar: 'ترقية', m: 'a move to a higher position at work', ex: 'He got a promotion after two years.' },
       { w: 'responsibility', ar: 'مسؤولية', m: 'something you must take care of', ex: 'Safety is everyone\'s responsibility.' },
       { w: 'efficiency', ar: 'كفاءة', m: 'doing things well without wasting time or resources', ex: 'The new system improved efficiency.' },
