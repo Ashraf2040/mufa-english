@@ -1,5 +1,7 @@
 // Shared device check. Keep valid audio or video when the other is unavailable.
 const MIC = { echoCancellation: true, noiseSuppression: true };
+const DEVICE_CHECK_TIMEOUT_MS = 12_000;
+const TIMEOUT_MESSAGE = 'Device permission is still pending. Allow it in the browser, or continue with this device off.';
 const CAMERA = { width: { ideal: 480 }, height: { ideal: 360 } };
 
 export function pickLiveTrack(stream, kind) {
@@ -19,35 +21,52 @@ export function captureIssue(error) {
   }
 }
 
-export async function checkCallDevices({ audio, video, isCurrent }) {
+export async function checkCallDevices({ audio, video, isCurrent, timeoutMs = DEVICE_CHECK_TIMEOUT_MS }) {
   const issues = { audio: '', video: '' };
   const got = [];
+  let expired = false;
+  let timer;
+  const stillChecking = () => isCurrent() && !expired;
   const acquire = async (wantMic, wantCamera) => {
-    if (!isCurrent()) return false;
+    if (!stillChecking()) return false;
     const stream = await navigator.mediaDevices.getUserMedia({ audio: wantMic ? MIC : false, video: wantCamera ? CAMERA : false });
-    if (!isCurrent()) { stopCapture(stream); return false; }
+    if (!stillChecking()) { stopCapture(stream); return false; }
     got.push(...stream.getTracks());
     return true;
   };
-  if (audio || video) {
+  const check = async () => {
+    if (!audio && !video) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       if (audio) issues.audio = 'Not available in this browser.';
       if (video) issues.video = 'Not available in this browser.';
-    } else {
-      if (audio && video) {
-        try { await acquire(true, true); } catch { /* Check each separately below. */ }
-      }
-      for (const [kind, wanted] of [['audio', audio], ['video', video]]) {
-        if (!wanted || !isCurrent() || got.some((t) => t.kind === kind && t.readyState === 'live')) continue;
-        try {
-          if (await acquire(kind === 'audio', kind === 'video') && !got.some((t) => t.kind === kind && t.readyState === 'live')) {
-            issues[kind] = 'No live track from this device. Try again.';
-          }
-        } catch (e) { issues[kind] = captureIssue(e); }
-      }
+      return;
     }
+    if (audio && video) {
+      try { await acquire(true, true); } catch { /* Check each separately below. */ }
+    }
+    for (const [kind, wanted] of [['audio', audio], ['video', video]]) {
+      if (!wanted || !stillChecking() || got.some((t) => t.kind === kind && t.readyState === 'live')) continue;
+      try {
+        if (await acquire(kind === 'audio', kind === 'video') && !got.some((t) => t.kind === kind && t.readyState === 'live')) {
+          issues[kind] = 'No live track from this device. Try again.';
+        }
+      } catch (e) { if (stillChecking()) issues[kind] = captureIssue(e); }
+    }
+  };
+  // A permission prompt can stay unanswered indefinitely. Stop waiting,
+  // keep any tracks already acquired, and stop any stream that arrives late.
+  try {
+    await Promise.race([check(), new Promise((resolve) => {
+      timer = setTimeout(() => { expired = true; resolve(); }, timeoutMs);
+    })]);
+  } finally {
+    clearTimeout(timer);
   }
   if (!isCurrent()) { got.forEach((t) => t.stop()); return null; }
+  if (expired) {
+    if (audio && !issues.audio && !got.some((t) => t.kind === 'audio' && t.readyState === 'live')) issues.audio = TIMEOUT_MESSAGE;
+    if (video && !issues.video && !got.some((t) => t.kind === 'video' && t.readyState === 'live')) issues.video = TIMEOUT_MESSAGE;
+  }
   return { stream: got.length ? new MediaStream(got) : null, issues };
 }
 
