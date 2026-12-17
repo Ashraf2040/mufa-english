@@ -138,7 +138,7 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
     showQuestion(nextQuestion([], START_PTRS, o, priorSet.current)); setPhase('test');
   };
   const finish = async (answers) => {
-    setBusy(true); setErr('');
+    setPhase('saving'); setBusy(true); setErr('');
     try {
       const r = await fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'placement', level: null, skill: 'Placement', score: 0, detail: { answers } }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.message || 'Could not save.');
@@ -205,7 +205,17 @@ export default function PlacementTest({ progress, refresh, onLevel }) {
       </div>
     );
   }
-  const n = asked.length + 1; const isS = cur.sk === 'S';
+  if (phase === 'saving') return (
+    <div className="card">
+      {busy ? <p role="status">Saving your placement result…</p> : (
+        <>
+          <p className="error" role="alert">{err}</p>
+          <button className="btn btn-sm" onClick={() => finish(asked)}>Retry saving</button>
+        </>
+      )}
+    </div>
+  );
+  const n = Math.min(asked.length + 1, maxQ(order)); const isS = cur.sk === 'S';
   return (
     <div className="card" style={{ border: '2px solid #14b8a6' }}>
       <div style={{ height: 10, background: 'var(--track)', borderRadius: 6 }}><div style={{ height: 10, borderRadius: 6, background: '#0f766e', width: Math.round((asked.length / maxQ(order)) * 100) + '%' }} /></div>

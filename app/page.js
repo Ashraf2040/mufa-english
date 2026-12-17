@@ -1345,7 +1345,7 @@ function GroupsTab({ user, groups, refresh, onReport }) {
       {groups.length === 0 && <p className="muted center">No groups yet — create the first one above!</p>}
       <div className="card">
         <h2>🔍 Discover groups</h2>
-        <p className="muted">Groups are private — you can see a group&apos;s <b>name only</b> here. Join with its invite code, or send a request to the creator for approval. <b>Note:</b> the group creator (team manager) can see your lessons, scores and XP — never your chats.</p>
+        <p className="muted">Groups are private — you can see a group&apos;s <b>name only</b> here. Join with its invite code, or send a request to the creator for approval. <b>Note:</b> the group creator (team manager) can see your lessons, scores and XP. Everyone in the group, including the manager, can read messages you post to that group.</p>
         {joinNote && <div className="notice">{joinNote}</div>}
         {discover.length === 0 && <p className="muted">No other groups to discover right now.</p>}
         {discover.map((g) => (
@@ -1499,7 +1499,7 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
         {interviews.map((iv) => (
           <div key={iv.id} className="lesson-row">
             <div><b>{iv.subject}</b><div className="small">{new Date(iv.at).toLocaleDateString()}{iv.type ? ` · ${INTERVIEW_TYPES[iv.type]?.label || iv.type}` : ''}{iv.difficulty && iv.difficulty !== 'standard' ? ` · ${INTERVIEW_DIFFICULTIES[iv.difficulty]?.label || iv.difficulty}` : ''}</div></div>
-            <span className="score">{iv.overall}/100</span>
+            <div style={{ textAlign: 'right' }}><span className="score">{Number.isFinite(iv.final) ? iv.final : iv.overall}/100</span><div className="small muted">{Number.isFinite(iv.final) ? 'Final evaluation' : 'Interview score only'}</div></div>
           </div>
         ))}
         <h2 style={{ marginTop: 16 }}>📞 Live session history</h2>

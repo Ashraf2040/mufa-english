@@ -1,3 +1,4 @@
+import { SUBJECT_QUIZ, quizSubjectFor } from '../../data/subjectQuiz';
 import { summarizeModality } from '../../lib/attempt';
 import { requireUser, isStorageError, storageErrorResponse } from '../../lib/auth';
 import { mutateDb, ensureProgress, awardXp } from '../../lib/db';
@@ -34,7 +35,7 @@ export async function POST(req) {
     const scored = answers.map((a) => {
       const r = assessInterviewAnswer(a.answer || '', a.q || '', a.model || '', a.via === 'voice' ? 'voice' : 'typed', previous);
       previous.push(a.answer || '');
-      return { q: a.q, phase: a.phase, answer: (a.answer || '').slice(0, 500), via: a.via === 'voice' ? 'voice' : 'typed', score: r.overall, pronunciation: r.pronunciation, grammar: r.grammar, vocabulary: r.vocabulary, fluency: r.fluency, content: r.content, repeated: !!r.repeated, gibberish: !!r.gibberish };
+      return { q: a.q, phase: a.phase, answer: (a.answer || '').slice(0, 500), via: a.via === 'voice' ? 'voice' : 'typed', score: r.overall, pronunciation: r.pronunciation, grammar: r.grammar, vocabulary: r.vocabulary, fluency: null, content: r.content, repeated: !!r.repeated, gibberish: !!r.gibberish };
     });
     const overall = Math.round(scored.reduce((s, a) => s + a.score, 0) / scored.length);
     const byPhase = {};
@@ -44,32 +45,12 @@ export async function POST(req) {
       byPhase[ph].push(a.score);
     }
     for (const ph of Object.keys(byPhase)) byPhase[ph] = Math.round(byPhase[ph].reduce((s, v) => s + v, 0) / byPhase[ph].length);
-    const mean = (k) => {
-      const vals = scored.map((a) => a[k]).filter((v) => typeof v === 'number');
+    const mean = (k, samples = scored) => {
+      const vals = samples.map((a) => a[k]).filter((v) => typeof v === 'number');
       return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
     };
-    const skills = { pronunciation: mean('pronunciation'), fluency: mean('fluency'), grammar: mean('grammar'), vocabulary: mean('vocabulary'), confidence: null };
-    // Confidence: not how GOOD the English is (the other scores cover
-    // that) but how the answers were DELIVERED — solid length, no
-    // skipped questions, few hesitation fillers. Typed and voice both
-    // get it; only pronunciation needs real speech.
-    {
-      const words = scored.map((a) => (a.answer || '').split(/\s+/).filter(Boolean).length);
-      const skipped = scored.filter((a) => !(a.answer || '').trim()).length;
-      const fillers = scored.reduce((n, a) => n + ((a.answer || '').toLowerCase().match(/\b(um+|uh+|er+|hmm+)\b/g) || []).length, 0);
-      const avgWords = words.length ? words.reduce((x, y) => x + y, 0) / words.length : 0;
-      let delivery = 100;
-      delivery -= Math.min(60, Math.max(0, (22 - avgWords) * 4)); // thin answers shake confidence
-      delivery -= skipped * 25; // an unanswered question is the biggest tell
-      delivery -= Math.min(20, fillers * 3); // hesitation fillers
-      // Blend with content quality so confidence never reads high next
-      // to low answer scores: 40% delivery, 60% how the answers scored.
-      const contentScores = ['fluency', 'grammar', 'vocabulary', 'pronunciation']
-        .map((k) => skills[k])
-        .filter((v) => typeof v === 'number');
-      const content = contentScores.length ? contentScores.reduce((x, y) => x + y, 0) / contentScores.length : delivery;
-      skills.confidence = Math.min(95, Math.max(0, Math.round(delivery * 0.4 + content * 0.6)));
-    }
+    const voiced = scored.filter((a) => a.via === 'voice' && a.answer.trim());
+    const skills = { pronunciation: mean('pronunciation', voiced), fluency: null, grammar: mean('grammar'), vocabulary: mean('vocabulary'), confidence: null };
     const tips = [
       'Open with a confident summary of who you are and what you bring.',
       'Always give an example: a real lesson, a real student, a real result.',
@@ -94,18 +75,23 @@ export async function PATCH(req) {
   try {
     const auth = await requireUser();
     if (!auth) return Response.json({ error: 'unauthorized' }, { status: 401 });
-    const { id, correct, total, subject } = await req.json();
-    const c = Number(correct), t = Number(total);
-    if (!id || !Number.isFinite(c) || !Number.isFinite(t) || t < 1 || t > 30 || c < 0 || c > t) return Response.json({ error: 'bad_request' }, { status: 400 });
+    const { id, answers } = await req.json();
+    if (typeof id !== 'string' || !Array.isArray(answers)) return Response.json({ error: 'bad_request' }, { status: 400 });
     const saved = await mutateDb(async (db) => {
       const p = ensureProgress(db, auth.user.id);
       const r = (p.interviews || []).find((x) => x.id === id);
       if (!r) return null;
-      const pct = Math.round((c / t) * 100);
-      r.quiz = { correct: c, total: t, pct, subject: String(subject || '').slice(0, 40) };
+      const subject = quizSubjectFor(r.type, r.subject);
+      const questions = SUBJECT_QUIZ[subject];
+      if (answers.length !== questions.length || !questions.every((q, i) => Number.isInteger(answers[i]) && answers[i] >= 0 && answers[i] < q.options.length)) return false;
+      const correct = questions.filter((q, i) => q.answer === answers[i]).length;
+      const total = questions.length;
+      const pct = Math.round((correct / total) * 100);
+      r.quiz = { correct, total, pct, subject };
       r.final = Math.round(r.overall * 0.6 + pct * 0.4);
       return r;
     });
+    if (saved === false) return Response.json({ error: 'invalid_quiz_answers', message: 'Answer every quiz question before saving.' }, { status: 400 });
     if (!saved) return Response.json({ error: 'not_found' }, { status: 404 });
     return Response.json({ interview: saved });
   } catch (e) { if (isStorageError(e)) return storageErrorResponse(); return Response.json({ error: 'server_error' }, { status: 500 }); }
