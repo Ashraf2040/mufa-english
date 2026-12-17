@@ -86,8 +86,8 @@ export default function PhonicsTab({ user, progress, refresh }) {
           {!rpOnly && <QuickCheck key={cur.sym} kind="phonics" audioKey={`sound-${i + 1}`} id={cur.sym} title={`Sound /${cur.sym}/`} quiz={phonicsQuiz(cur.sym)} best={checks['phonics:' + cur.sym]} onSaved={() => refresh && refresh()} />}
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>← /{SOUNDS[i - 1]?.sym}/</button>
-          <button className="btn" style={{ flex: 1 }} disabled={i === SOUNDS.length - 1} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i + 1].sym); }}>/{SOUNDS[i + 1]?.sym}/ →</button>
+          <button className="btn ghost" style={{ flex: 1 }} disabled={i === 0} aria-label={i === 0 ? 'Previous sound' : `Previous sound: ${SOUNDS[i - 1].sym}`} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i - 1].sym); }}>{i === 0 ? '← Previous sound' : `← /${SOUNDS[i - 1].sym}/`}</button>
+          <button className="btn" style={{ flex: 1 }} disabled={i === SOUNDS.length - 1} aria-label={i === SOUNDS.length - 1 ? 'Next sound' : `Next sound: ${SOUNDS[i + 1].sym}`} onClick={() => { wordsAudio.stop(); stopSpeak(); setSel(SOUNDS[i + 1].sym); }}>{i === SOUNDS.length - 1 ? 'Next sound →' : `/${SOUNDS[i + 1].sym}/ →`}</button>
         </div>
       </div>
     );
