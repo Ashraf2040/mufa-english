@@ -545,6 +545,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       ['Vocabulary', fin.skills.vocabulary],
       ['Pronunciation (transcript estimate)', hasVoice ? fin.skills.pronunciation : null],
     ];
+    const interviewScoreNote = 'The interview score averages question scores. Those scores account for how well each answer addresses its question, not just the Grammar and Vocabulary estimates.';
     const voiceNote = hasVoice
       ? 'Pronunciation is estimated from speech transcripts only. Spoken fluency and confidence are not assessed.'
       : 'Your answers were typed. Pronunciation, spoken fluency and confidence were not assessed.';
@@ -565,6 +566,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
         <p className="small muted">{completion}. This is estimated practice feedback, not a certification or hiring assessment.</p>
         <p className="muted">{INTERVIEW_TYPES.find((t) => t.id === result.type)?.label || 'Interview'}{result.subject && result.subject !== (INTERVIEW_TYPES.find((t) => t.id === result.type)?.label) ? ` — ${result.subject}` : ''} • with Reham • {result.difficulty === 'challenging' ? 'Challenging' : 'Standard'}</p>
         <p style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent)' }}>Interview score: {result.overall} / 100</p>
+        <p className="small muted">{interviewScoreNote}{result.type === 'ielts' ? ' This is not an IELTS band or an official IELTS result.' : ''}</p>
         {Object.entries(result.perPhase).map(([k, v]) => (
           <div key={k} className="meter-row"><span className="lbl">{k}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
         ))}
@@ -605,6 +607,7 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
             ] : [['Interview score only', `${fin.overall} / 100`], ['Subject quiz', 'Not completed']]),
             ...Object.entries(fin.perPhase).map(([k, v]) => [`Phase: ${k}`, `${v} / 100`]),
             ...skillRows.filter(([, v]) => Number.isFinite(v)).map(([label, v]) => [label, `${v} / 100`]),
+            ['How the interview score works', interviewScoreNote],
             ['Assessment limits', voiceNote],
           ],
           tips: fin.tips,
@@ -779,14 +782,15 @@ export default function InterviewTab({ user, progress, refresh, onReport, lite3D
       {ivErr && <div className="error">{ivErr}</div>}
       {feedback && (
         <div style={{ marginTop: 12 }}>
-          <h3>Live feedback — {feedback.overall}/100</h3>
+          <h3>Live practice estimate: {feedback.overall}/100</h3>
+          <p className="small muted">How well the answer addresses the question affects this estimate. Grammar and Vocabulary describe separate aspects of the answer, and their average is not the practice score.{ivType === 'ielts' ? ' This is not an IELTS band or an official IELTS result.' : ''}</p>
           {feedback.repeated && <div className="error">You used this exact answer for an earlier question — interviewers notice repetition. Give this question its own answer and example.</div>}
           {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall < 25 && <div className="error">That answer was too short or unclear to score — Reham could not use it. Answer the question in 2–3 full sentences with a real example, then compare with the model answer below.</div>}
           {!feedback.offTopic && !feedback.gibberish && !feedback.repeated && feedback.overall >= 25 && feedback.overall < 55 && <div className="notice">A fair start — now add more detail: give an example and a reason, then read the model answer below.</div>}
           {feedback.offTopic && <div className="error">That answer is not about the question — read the question again and answer that topic.</div>}
           {feedback.gibberish && <div className="error">That answer did not read as English, so it scored near 0. Answer in full, real sentences.</div>}
           {feedback.pronunciation === null && <p className="small">Typed answer: pronunciation, spoken fluency and confidence are not assessed.</p>}
-          {[['Pronunciation (transcript estimate)', feedback.pronunciation], ['Grammar', feedback.grammar], ['Vocabulary', feedback.vocabulary]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
+          {[['Pronunciation (transcript estimate)', feedback.pronunciation], ['Grammar', feedback.grammar], ['Vocabulary', feedback.vocabulary], ['Answer content', feedback.content]].filter(([, v]) => v !== null && v !== undefined).map(([lbl, v]) => (
             <div key={lbl} className="meter-row"><span className="lbl">{lbl}</span><div className="meter"><i style={{ width: `${v}%` }} /></div><b>{v}</b></div>
           ))}
           <p className="muted"><b>Model answer:</b> “{q.model}”</p>

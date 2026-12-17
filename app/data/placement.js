@@ -311,15 +311,15 @@ export function scorePlacement(answers) {
   const idxOf = (k) => { let r = 0; PLEVELS.forEach((lv, i) => { const x = sl[k] && sl[k][lv]; if (x && x.c / x.t >= 0.5) r = i; }); return r; };
   const tested = ORDER5.filter((k) => skills[k] && skills[k].t > 0);
   const speakingTested = !!(skills.S && skills.S.t >= 3);
-  const used = ORDER5.filter((k) => k !== 'S' || speakingTested);
+  const used = tested.filter((k) => k !== 'S' || speakingTested);
   const si = {}; for (const k of used) si[k] = idxOf(k);
   // Equal weight: the level is the average of the tested skill levels, rounded down (a level must be earned on average).
-  const mix = used.reduce((t, k) => t + si[k], 0) / used.length;
+  const mix = used.length ? used.reduce((t, k) => t + si[k], 0) / used.length : 0;
   const idx = Math.max(0, Math.min(4, Math.floor(mix + 0.001)));
   const allC = Object.values(skills).reduce((q, x) => q + x.c, 0);
-  const vals = used.map((k) => si[k]); const spread = Math.max(...vals) - Math.min(...vals);
+  const vals = used.map((k) => si[k]); const spread = vals.length ? Math.max(...vals) - Math.min(...vals) : 0;
   const level = PLEVELS[idx];
   const sk = {}; const skl = {};
   for (const k of used) { sk[SKILL_NAME[k]] = Math.round((skills[k].c / skills[k].t) * 100); skl[SKILL_NAME[k]] = PLEVELS[si[k]]; }
-  return { level, n, correct: allC, skills: sk, skillLevels: skl, per, capped: spread >= 2, speakingTested };
+  return { level, n, correct: allC, skills: sk, skillLevels: skl, per, capped: spread >= 2, listeningTested: used.includes('L'), speakingTested };
     }
