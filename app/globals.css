@@ -171,6 +171,12 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
   .app { padding-bottom: 0; max-width: 100%; }
   .modal-back { position: static; background: none; }
   .modal { max-height: none; border-radius: 0; }
+  body:has(.app > .modal-back .report) > footer { display: none !important; }
+  .app:has(> .modal-back .report) > :not(.modal-back:has(.report)) { display: none !important; }
+  .app > .modal-back:has(.report) { display: block; }
+  .modal:has(.report) { max-width: none; padding: 12mm; overflow: visible; }
+  .modal:has(.report) .grab { display: none; }
+  .report tr { break-inside: avoid; }
   .card { box-shadow: none; }
 }
 

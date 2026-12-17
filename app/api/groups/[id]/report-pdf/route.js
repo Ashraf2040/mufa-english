@@ -38,8 +38,8 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:5px 7px;b
 .sig{display:flex;gap:30px;margin-top:14px;font-size:11px;color:#475569}.sig div{flex:1;border-top:1px solid #64748b;padding-top:3px}
 .ft{position:absolute;left:15mm;right:15mm;bottom:9mm;font-size:10px;color:#64748b;display:flex;justify-content:space-between}
 .tools{position:sticky;top:0;background:#0f766e;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;font-size:13px}.tools button{background:#fff;color:#0f766e;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer}
-@media print{body{background:#fff}.page{margin:0;box-shadow:none;width:auto;min-height:0;page-break-after:always}.tools{display:none}}
-@page{size:A4;margin:0}`;
+@media print{body{background:#fff}.page{margin:0;padding:0;box-shadow:none;width:auto;min-height:0}.tools{display:none}.level-block,.comment-block{break-inside:avoid}.ft{position:static;margin-top:3mm}thead{display:table-header-group}tr{break-inside:avoid}}
+@page{size:A4;margin:10mm 15mm}`;
 const head = (title, sub) => `<div class="hd"><div><div class="logo">MUFA <span>English</span></div><div class="sub">Learn English with Reham</div></div><div class="sub" style="text-align:right">${esc(title)}<br>${esc(sub)}</div></div>`;
 const shell = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body><div class="tools no-print"><b>${esc(title)}</b><button onclick="window.print()">Print / Save as PDF</button><span style="opacity:.85">Tip: you can type in the teacher comment box before printing.</span></div>${body}</body></html>`;
 
@@ -74,10 +74,10 @@ export async function GET(req, { params }) {
       const body = `<div class="page">${head('Team report', `${g.name} · ${lv === 'all' ? 'All levels' : 'Level ' + lv} · ${date}`)}
 <h1>${esc(g.name)}: team progress</h1>
 <div class="kpi"><div><b>${rows.length}</b><span>Students</span></div><div><b>${active}</b><span>Started learning</span></div><div><b>${tAvg ?? '—'}</b><span>Team average score</span></div><div><b>${rows.reduce((a, r) => a + r.xp, 0)}</b><span>Total XP</span></div></div>
-<h2>Every student</h2><table><tr><th>Student</th><th>Lessons</th><th>Average</th><th></th><th>XP</th><th>Streak</th><th>Certificates</th><th>Last active</th></tr>
-${rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.done}/${r.tot}</td><td>${r.avg ?? '—'}</td><td>${bar(r.avg)}</td><td>${r.xp}</td><td>${r.streak}d</td><td>${esc(r.certs.join(', ') || '—')}</td><td>${esc(r.last || '—')}</td></tr>`).join('')}</table>
+<h2>Every student</h2><table><thead><tr><th>Student</th><th>Lessons</th><th>Average</th><th></th><th>XP</th><th>Streak</th><th>Certificates</th><th>Last active</th></tr></thead><tbody>
+${rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.done}/${r.tot}</td><td>${r.avg ?? '—'}</td><td>${bar(r.avg)}</td><td>${r.xp}</td><td>${r.streak}d</td><td>${esc(r.certs.join(', ') || '—')}</td><td>${esc(r.last || '—')}</td></tr>`).join('')}</tbody></table>
 <h2>Needs attention</h2><p style="font-size:12px">${rows.filter((r) => r.done === 0 || (r.avg !== null && r.avg < 60)).map((r) => `<span class="pill warn">${esc(r.name)}${r.done === 0 ? ' (not started)' : ' (avg ' + r.avg + ')'}</span>`).join('') || 'Nobody right now. Well done, team!'}</p>
-<h2>Teacher comment</h2><div class="cm" contenteditable="true"></div><div class="sig"><div>Teacher / manager signature</div><div>Date</div></div>${FT('Team report · ' + date)}</div>`;
+<section class="comment-block"><h2>Teacher comment</h2><div class="cm" contenteditable="true"></div><div class="sig"><div>Teacher / manager signature</div><div>Date</div></div></section>${FT('Team report · ' + date)}</div>`;
       return new Response(shell('Team report', body), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     }
 
@@ -96,7 +96,7 @@ ${rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${r.done}/${r.tot}</td>
     const avg = n ? Math.round(sum / n) : null;
     const certs = (p.certificates || []).filter((c) => levels.includes(c.level));
     const ivs = (p.interviews || []).slice(0, 5);
-    const levelBlocks = stats.map(({ l, s }) => `<h2>Level ${l}</h2><table><tr><th>Skill</th><th>Lessons done</th><th>Average score</th><th style="width:30%"></th></tr>${SKILLS.map((sk) => `<tr><td>${esc(sk)}</td><td>${s[sk].done} of ${s[sk].total}</td><td>${s[sk].avg ?? '—'}</td><td>${bar(s[sk].avg)}</td></tr>`).join('')}</table>`).join('');
+    const levelBlocks = stats.map(({ l, s }) => `<section class="level-block"><h2>Level ${l}</h2><table><thead><tr><th>Skill</th><th>Lessons done</th><th>Average score</th><th style="width:30%"></th></tr></thead><tbody>${SKILLS.map((sk) => `<tr><td>${esc(sk)}</td><td>${s[sk].done} of ${s[sk].total}</td><td>${s[sk].avg ?? '—'}</td><td>${bar(s[sk].avg)}</td></tr>`).join('')}</tbody></table></section>`).join('');
     const body = `<div class="page">${head('Student report', `${lv === 'all' ? 'All levels' : 'Level ' + lv} · ${date}`)}
 <h1>${esc(name)}</h1><div style="font-size:12px;color:#475569">Class: ${esc(g.name)} · Teacher / manager: ${esc(auth.user.name)}</div>
 <div class="kpi"><div><b>${avg ?? '—'}</b><span>Average score</span></div><div><b>${done}/${tot}</b><span>Lessons done</span></div><div><b>${p.xp || 0}</b><span>XP points</span></div><div><b>${p.streak || 0}</b><span>Day streak</span></div></div>
@@ -105,8 +105,8 @@ ${checksBlock(p)}
 <h2>What to practise next</h2><p style="font-size:12px">${weak.map(([k, v]) => `<span class="pill warn">${esc(k)} ${v}</span>`).join('') || 'Nothing urgent. Keep going!'}${Object.keys(bySkill).length < SKILLS.length ? ' <span class="pill warn">Some skills not started</span>' : ''}</p>
 ${levelBlocks}
 <h2>Certificates</h2><p style="font-size:12px">${certs.map((c) => `<span class="pill">Level ${esc(c.level)} · avg ${esc(c.avg)} · ${esc((c.at || '').slice(0, 10))}</span>`).join('') || 'No certificate yet for this selection.'}</p>
-<h2>Speaking interviews</h2>${ivs.length ? `<table><tr><th>Date</th><th>Interview</th><th>Interview score</th><th>Quiz</th><th>Final</th></tr>${ivs.map((i) => `<tr><td>${esc((i.at || '').slice(0, 10))}</td><td>${esc(i.subject)}</td><td>${esc(i.overall)}</td><td>${i.quiz ? esc(i.quiz.pct) + '%' : '—'}</td><td>${i.final ?? '—'}</td></tr>`).join('')}</table>` : '<p style="font-size:12px">No interviews yet.</p>'}
-<h2>Teacher comment</h2><div class="cm" contenteditable="true"></div><div class="sig"><div>Teacher signature</div><div>Parent signature</div><div>Date</div></div>${FT(name + ' · ' + date)}</div>`;
+<h2>Interview practice</h2><p style="font-size:12px">May include typed answers. These are practice scores, not a spoken proficiency or hiring assessment.</p>${ivs.length ? `<table><tr><th>Date</th><th>Interview</th><th>Interview score</th><th>Quiz</th><th>Final</th></tr>${ivs.map((i) => `<tr><td>${esc((i.at || '').slice(0, 10))}</td><td>${esc(i.subject)}</td><td>${esc(i.overall)}</td><td>${i.quiz ? esc(i.quiz.pct) + '%' : '—'}</td><td>${i.final ?? '—'}</td></tr>`).join('')}</table>` : '<p style="font-size:12px">No interviews yet.</p>'}
+<section class="comment-block"><h2>Teacher comment</h2><div class="cm" contenteditable="true"></div><div class="sig"><div>Teacher signature</div><div>Parent signature</div><div>Date</div></div></section>${FT(name + ' · ' + date)}</div>`;
     return new Response(shell('Report: ' + name, body), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   } catch (e) { if (isStorageError(e)) return new Response('Storage error', { status: 503 }); return new Response('Server error', { status: 500 }); }
 }
