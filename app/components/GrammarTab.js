@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { GLEVELS, rulesFor, topicsFor } from '../data/grammar/index';
 import { getQuiz } from '../data/quickChecks';
 import { speak, unlockSpeech } from '../lib/speech';
@@ -22,6 +22,15 @@ export default function GrammarTab({ user, progress, refresh }) {
   const [lv, setLv] = useState(progress?.placement?.level || 'A1');
   useEffect(() => { if (progress?.placement?.level) setLv(progress.placement.level); }, [progress?.placement?.at]);
   const [open, setOpen] = useState(null);
+  const openCard = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    // Wait until the previous panel has collapsed and the new card is in place.
+    const frame = requestAnimationFrame(() => {
+      openCard.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
   const rules = rulesFor(lv);
   const done = rules.filter((r) => typeof checks['grammar:' + r.id] === 'number').length;
   const avg = done ? Math.round(rules.filter((r) => typeof checks['grammar:' + r.id] === 'number').reduce((a, r) => a + checks['grammar:' + r.id], 0) / done) : null;
@@ -48,12 +57,12 @@ export default function GrammarTab({ user, progress, refresh }) {
             const removed = !!ov?.removed;
             const effId = removed ? null : (ov?.youtubeId || r.video?.id);
             return (
-              <div key={r.id} className="card" style={{ margin: '8px 0', padding: '12px 14px' }}>
-                <button onClick={() => setOpen(isOpen ? null : r.id)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', textAlign: 'left', background: 'none', border: 0, fontWeight: 800, color: 'var(--ink)', fontSize: 15, minHeight: 36 }}>
+              <div key={r.id} ref={isOpen ? openCard : null} className="card" style={{ margin: '8px 0', padding: '12px 14px', scrollMarginTop: 12 }}>
+                <button type="button" aria-expanded={isOpen} aria-controls={`grammar-rule-${r.id}`} onClick={() => setOpen((current) => current === r.id ? null : r.id)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', textAlign: 'left', background: 'none', border: 0, fontWeight: 800, color: 'var(--ink)', fontSize: 15, minHeight: 36 }}>
                   <span>{r.title}</span><span>{typeof b === 'number' ? <span style={{ color: b >= 70 ? 'var(--okink)' : 'var(--warnink)', marginRight: 8 }}>{b}% ✓</span> : null}{isOpen ? '▾' : '▸'}</span>
                 </button>
-                {isOpen && (
-                  <div style={{ fontSize: 14 }}>
+                <div id={`grammar-rule-${r.id}`} hidden={!isOpen} style={{ fontSize: 14 }}>
+                  {isOpen && <>
                     {box('var(--tint)', 'Rule', r.rule)}
                     {box('var(--tint)', 'Example', r.example)}
                     {box('var(--warnbg)', 'Real life', r.real)}
@@ -64,8 +73,8 @@ export default function GrammarTab({ user, progress, refresh }) {
                     {!removed && (effId ? <VideoPlayer id={effId} label={ov?.youtubeId ? 'Admin video' : r.video.label} by={ov?.youtubeId ? 'Replaced by the app admin' : `${r.video.by} · ${r.video.kind === 'own' ? 'about this rule' : 'covers this rule with other points'}`} /> : <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>No verified video for this rule yet.</div>)}
                     {isAdmin && <VideoAdminControls videoKey={vKey} override={ov} hasVideo={!!effId} onSaved={setOverrides} />}
                     <QuickCheck key={r.id} kind="grammar" id={r.id} title={r.title} quiz={getQuiz('grammar', r.id)} best={b} onSaved={() => refresh && refresh()} />
-                  </div>
-                )}
+                  </>}
+                </div>
               </div>
             );
           })}
