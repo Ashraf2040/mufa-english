@@ -36,7 +36,6 @@ export async function recordRateLimit(key, max = 5, windowMs = 3600000) {
 
 function afterLoad(db) {
   normaliseRoles(db);
-  seedAdminRoles(db);
 }
 
 _bindBlobShape(emptyDb, afterLoad);
@@ -103,47 +102,9 @@ export function publicUser(u) {
   return { id: u.id, name: u.name, email: u.email, google: !!u.google, role: u.role || 'user', createdAt: u.createdAt };
 }
 
-// ---- Admin roles -------------------------------------------------------
-// The app owner is Ashraf Ahmed. His two known accounts are bootstrapped
-// as admins by the seed below; more admins can be added with the
-// MUFA_ADMIN_EMAILS env var (comma-separated emails) in Vercel.
-// No other admin credentials exist, and this never sets or changes any
-// password — it only sets the `role` field on accounts that already exist.
-export const OWNER_ADMIN_EMAILS = ['ashrafflefl2030@gmail.com', 'm_a199025@yahoo.com'];
-
-export function adminEmails() {
-  const fromEnv = String(process.env.MUFA_ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return [...new Set([...OWNER_ADMIN_EMAILS, ...fromEnv])];
-}
-
-export function isAdminEmail(email) {
-  return adminEmails().includes(String(email || '').trim().toLowerCase());
-}
-
-// Grants `admin` to the owner's / env-listed accounts, but ONLY when no
-// admin exists yet — so an admin can never be created or removed by this
-// seed after the first one is in place. Returns true when it changed
-// anything. Pure (mutates the passed db object); callers persist it
-// through their normal save. Safe to run on every load: it is idempotent
-// and re-applies until a save persists it.
-export function seedAdminRoles(db) {
-  if (!db || !Array.isArray(db.users)) return false;
-  if (db.users.some((u) => u.role === 'admin')) return false;
-  const emails = adminEmails();
-  let changed = false;
-  for (const u of db.users) {
-    if (emails.includes(String(u.email || '').toLowerCase())) {
-      u.role = 'admin';
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-// Normalise roles in memory: every account is 'user' unless seeded admin.
+// New accounts start as learners. Existing admin roles must be explicitly
+// assigned through trusted administration and already persisted in storage.
+// Loading the database never grants a role based on an email address.
 export function normaliseRoles(db) {
   if (!db || !Array.isArray(db.users)) return;
   for (const u of db.users) if (!u.role) u.role = 'user';
