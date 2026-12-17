@@ -168,6 +168,8 @@ export const A1 = [
       { w: 'supermarket', ar: 'متجر كبير للمواد الغذائية', m: 'a large shop that sells food and things for the home', ex: 'I buy eggs at the supermarket.' },
       { w: 'playground', ar: 'ساحة لعب', m: 'a place where children can play', ex: 'The girls are in the playground.' },
       { w: 'post office', ar: 'مكتب بريد', m: 'a place where you can send letters and packages', ex: 'I send a letter from the post office.' },
+      { w: 'company', ar: 'شركة', m: 'a business that sells things or provides services', ex: 'My sister works for a small company in Riyadh.' },
+      { w: 'customer', ar: 'زبون؛ عميل', m: 'a person who buys something from a shop or business', ex: 'The customer paid for the bread.' },
     ],
   },
 ];
