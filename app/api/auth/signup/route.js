@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { loadDb, saveDb, newId, publicUser, isAdminEmail } from '../../../lib/db';
+import { loadDb, saveDb, newId, publicUser } from '../../../lib/db';
 import { hashPassword, newSalt, newSessionToken, hashToken, sessionCookie, isStorageError, storageErrorResponse, validEmail, getClientIp } from '../../../lib/auth';
 import { checkRateLimit } from '../../../lib/ratelimit';
 import { cleanName } from '../../../lib/safety';
@@ -16,7 +16,7 @@ export async function POST(req) {
     const em = email.trim().toLowerCase();
     if (db.users.find((u) => u.email === em)) return Response.json({ error: 'email_taken', message: 'This email already has an account — sign in instead.' }, { status: 409 });
     const salt = newSalt();
-    const user = { id: newId('u'), name: cleanName(name).name, email: em, passHash: hashPassword(password, salt), salt, google: false, role: isAdminEmail(em) ? 'admin' : 'user', createdAt: new Date().toISOString() };
+    const user = { id: newId('u'), name: cleanName(name).name, email: em, passHash: hashPassword(password, salt), salt, google: false, role: 'user', createdAt: new Date().toISOString() };
     db.users.push(user);
     const token = newSessionToken();
     db.sessions.push({ tokenHash: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + 30 * 86400000).toISOString() });
