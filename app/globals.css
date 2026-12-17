@@ -97,8 +97,8 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 /* ---------- level grid (wrapping — never a carousel) ---------- */
 .level-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .level-card { background: linear-gradient(150deg, #fff, var(--teal-light)); border: 2px solid var(--teal); border-radius: var(--radius); padding: 14px; text-align: left; }
-.level-card.sel { background: linear-gradient(150deg, var(--teal), #14b8a6); color: #fff; border-color: var(--teal-dark); }
-.level-card.sel .muted { color: #ccfbf1; }
+.level-card.sel { background: linear-gradient(150deg, #0b5e57, #0f766e); color: #fff; border-color: var(--teal-dark); }
+.level-card.sel :is(.muted, .small) { color: #f0fdfa; }
 .level-card b { font-size: 24px; }
 .level-card .lname { font-weight: 800; font-size: 14px; }
 .bar { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; margin-top: 8px; }
@@ -306,7 +306,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
   :root:not([data-theme="light"]) .stat b { color: var(--accent); }
   :root:not([data-theme="light"]) .stat { background: var(--card); }
   :root:not([data-theme="light"]) .level-card { background: linear-gradient(150deg, var(--card), var(--tint)); color: var(--ink); }
-  :root:not([data-theme="light"]) .level-card.sel { background: linear-gradient(150deg, var(--teal), #14b8a6); color: #fff; }
+  :root:not([data-theme="light"]) .level-card.sel { background: linear-gradient(150deg, #0b5e57, #0f766e); color: #fff; }
   :root:not([data-theme="light"]) .level-card b { color: var(--ink); }
   :root:not([data-theme="light"]) .level-card.sel b { color: #fff; }
   :root:not([data-theme="light"]) .card h2, :root:not([data-theme="light"]) .card h3 { color: var(--ink); }
@@ -319,7 +319,7 @@ label { font-size: 13px; font-weight: 700; color: var(--ink); }
 [data-theme="dark"] .stat b { color: var(--accent); }
 [data-theme="dark"] .stat { background: var(--card); }
 [data-theme="dark"] .level-card { background: linear-gradient(150deg, var(--card), var(--tint)); color: var(--ink); }
-[data-theme="dark"] .level-card.sel { background: linear-gradient(150deg, var(--teal), #14b8a6); color: #fff; }
+[data-theme="dark"] .level-card.sel { background: linear-gradient(150deg, #0b5e57, #0f766e); color: #fff; }
 [data-theme="dark"] .level-card b { color: var(--ink); }
 [data-theme="dark"] .level-card.sel b { color: #fff; }
 [data-theme="dark"] .card h2, [data-theme="dark"] .card h3 { color: var(--ink); }
