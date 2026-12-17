@@ -35,7 +35,7 @@ function clipFor(text) {
   return null;
 }
 function stopClip() { if (vid) { vid.onended = null; vid.onerror = null; try { vid.pause(); } catch (e) {} } }
-function playClip(file, text, onEnd, run, caption) {
+function playClip(file, text, onEnd, run, caption, quietFailure) {
   try {
     const v = getClipVideo();
     if (!v) return false;
@@ -43,7 +43,7 @@ function playClip(file, text, onEnd, run, caption) {
     v.onended = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(); } };
     const fallback = () => {
       if (run !== speechRun || v.onerror !== fallback) return;
-      stopClip(); miaSpeakingEvent(false); playRec(text, onEnd, run, caption);
+      stopClip(); miaSpeakingEvent(false); playRec(text, onEnd, run, caption, quietFailure);
     };
     v.onerror = fallback;
     v.src = '/clips/' + file;
@@ -53,10 +53,10 @@ function playClip(file, text, onEnd, run, caption) {
     return true;
   } catch (e) { return false; }
 }
-function playRec(text, onEnd, run, caption) {
+function playRec(text, onEnd, run, caption, quietFailure) {
   const f = recFor(text);
-  if (f && playRecording(f, text, onEnd, run, caption)) return true;
-  return speakSynth(text, onEnd, run, caption);
+  if (f && playRecording(f, text, onEnd, run, caption, quietFailure)) return true;
+  return speakSynth(text, onEnd, run, caption, quietFailure);
 }
 let spokeOnce = false;
 // Natural neural-voice recordings (public/voice, Aria, made once offline)
@@ -88,14 +88,14 @@ function recFor(text) {
   for (const [re, f] of manifest.pats) if (re.test(t)) return f;
   return null;
 }
-function playRecording(file, text, onEnd, run, caption) {
+function playRecording(file, text, onEnd, run, caption, quietFailure) {
   try {
     if (!rec) rec = new Audio();
     rec.onended = () => { if (run === speechRun) { miaSpeakingEvent(false); onEnd?.(); } };
     const fallback = () => {
       if (run !== speechRun || rec.onerror !== fallback) return;
       rec.onended = rec.onerror = null; rec.pause();
-      miaSpeakingEvent(false); speakSynth(text, onEnd, run, caption);
+      miaSpeakingEvent(false); speakSynth(text, onEnd, run, caption, quietFailure);
     };
     rec.onerror = fallback;
     rec.src = audioUrl('voice', file);
@@ -200,12 +200,12 @@ export function speak(text, onEnd, opts) {
   };
   loadManifest(); loadClips();
   const cf = varietyOrDefault() === 'american' ? clipFor(text) : null;
-  if (cf && playClip(cf, text, finish, run, caption)) return true;
-  return playRec(text, finish, run, caption);
+  if (cf && playClip(cf, text, finish, run, caption, opts?.quietFailure)) return true;
+  return playRec(text, finish, run, caption, opts?.quietFailure);
 }
-function speakSynth(text, onEnd, run, caption) {
+function speakSynth(text, onEnd, run, caption, quietFailure) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    ttsError('Audio is not supported in this browser, so I cannot read aloud.');
+    if (!quietFailure) ttsError('Audio is not supported in this browser, so I cannot read aloud.');
     if (onEnd) setTimeout(() => onEnd(false), 0);
     return false;
   }
@@ -213,7 +213,7 @@ function speakSynth(text, onEnd, run, caption) {
     if (run !== speechRun) return false;
     const voice = pickEnglishVoice();
     if (!voice) {
-      ttsError(voiceUnavailableMessage());
+      if (!quietFailure) ttsError(voiceUnavailableMessage());
       miaSpeakingEvent(false);
       if (onEnd) setTimeout(() => onEnd(false), 0);
       return false;
