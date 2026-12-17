@@ -37,6 +37,7 @@ export function useCallRoom(roomCode, myName, opts) {
   const [error, setError] = useState(null);
   const [muted, setMuted] = useState(opts.audio === false);
   const [connected, setConnected] = useState(false);
+  const [hostLeaseWarning, setHostLeaseWarning] = useState(false);
   // --- Zoom-style state ---
   const [screenRemotes, setScreenRemotes] = useState([]); // [{id, name, stream}]
   const [myScreen, setMyScreen] = useState(null);
@@ -294,7 +295,9 @@ export function useCallRoom(roomCode, myName, opts) {
 
   useEffect(() => {
     let dead = false;
-    let peer, timer, heartbeat, unwatch;
+    let peer, timer, heartbeat, unwatch, removeWakeListeners;
+    let renewing = false;
+    let lastRenewStarted = 0;
     let lease;
     let captureVersion = 0;
     let dialing = false;
@@ -558,7 +561,7 @@ export function useCallRoom(roomCode, myName, opts) {
     function stop() {
       if (stopped) return;
       stopped = true;
-      cancelRedial(); clearInterval(heartbeat);
+      cancelRedial(); clearInterval(heartbeat); removeWakeListeners?.();
       if (isHost && lease?.peerId) void roomPost({ action: 'stop', code: roomCode, peerId: lease.peerId }).catch(() => {});
       const entry = waiting.current; waiting.current = null; guestReady.current = false;
       clearTimeout(entry?.timer); entry?.c.close();
@@ -572,7 +575,7 @@ export function useCallRoom(roomCode, myName, opts) {
     controlsRef.current = { stop, decide, remove: removeMember, canShare: () => active() && (isHost ? peer?.open : guestReady.current) };
     setAdmission(isHost ? 'host' : 'connecting'); setRequests([]);
     setLocal(null); setMediaChecking(isHost); setMediaIssues({});
-    setConnected(false); setError(null); setPeerLinked(false);
+    setConnected(false); setError(null); setPeerLinked(false); setHostLeaseWarning(false);
     (async () => {
       try {
         const { default: PeerCtor } = await import('peerjs');
@@ -598,23 +601,38 @@ export function useCallRoom(roomCode, myName, opts) {
         peer.on('open', async () => {
           if (!active()) return;
           if (!isHost) { setConnected(true); setError(null); retries = 0; void dialHost(); return; }
-          const renew = () => roomPost({ action: 'heartbeat', code: roomCode, peerId: lease.peerId });
-          try {
-            if (!(await renew()).ok) throw Error();
-            if (!active()) { void roomPost({ action: 'stop', code: roomCode, peerId: lease.peerId }).catch(() => {}); return; }
-            setConnected(true); setError(null);
-          } catch {
-            if (active()) { stop(); setError('Could not open this room. Tap Retry.'); }
-            return;
+          // Direct peer calls can survive a lease renewal error, but new guests
+          // cannot rely on the invite until the server confirms availability.
+          if (!removeWakeListeners) {
+            const renew = async () => {
+              if (!active() || !peer.open || renewing || Date.now() - lastRenewStarted < 5000) return;
+              lastRenewStarted = Date.now();
+              renewing = true;
+              try {
+                const res = await roomPost({ action: 'heartbeat', code: roomCode, peerId: lease.peerId });
+                if (!active()) return;
+                if (res.status === 403) { stop(); setError('This host session ended. Create a new room or retry from this tab.'); return; }
+                if (!res.ok) throw Error();
+                setConnected(true); setHostLeaseWarning(false); setError(null);
+              } catch {
+                if (active()) { setConnected(false); setHostLeaseWarning(true); }
+              } finally { renewing = false; }
+            };
+            const onVisible = () => { if (!document.hidden) void renew(); };
+            document.addEventListener('visibilitychange', onVisible);
+            window.addEventListener('focus', onVisible);
+            window.addEventListener('online', onVisible);
+            removeWakeListeners = () => {
+              document.removeEventListener('visibilitychange', onVisible);
+              window.removeEventListener('focus', onVisible);
+              window.removeEventListener('online', onVisible);
+            };
+            peer.on('disconnected', () => {
+              if (active()) { setConnected(false); setHostLeaseWarning(true); }
+            });
+            heartbeat = setInterval(renew, 25000);
+            void renew();
           }
-          clearInterval(heartbeat);
-          heartbeat = setInterval(async () => {
-            try {
-              const res = await renew();
-              if (!active()) return;
-              if (res.status === 403) { stop(); setError('This host session ended. Create a new room or retry from this tab.'); }
-            } catch { /* A transient outage does not end admitted P2P calls. */ }
-          }, 25000);
         });
         peer.on('connection', (c) => {
           if (!active()) { c.close(); return; }
@@ -727,7 +745,7 @@ export function useCallRoom(roomCode, myName, opts) {
     recording, broadcastRecording,
     activeSpeaker,
     mediaChecking, mediaIssues, micTrack: pickLiveTrack(local, 'audio'), cameraTrack: pickLiveTrack(local, 'video'),
-    peerLinked, admission, requests, decideAdmission,
+    peerLinked, admission, requests, decideAdmission, hostLeaseWarning,
     turnConfigured: TURN_CONFIGURED,
   };
             }

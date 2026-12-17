@@ -154,7 +154,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   const [wantsCamera, setWantsCamera] = useState(video);
   const [wantsMic, setWantsMic] = useState(audio);
   const room = useCallRoom(code, name, { video: wantsCamera, audio: wantsMic, isHost, attempt });
-  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, admission, requests, decideAdmission } = room;
+  const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, admission, requests, decideAdmission, hostLeaseWarning } = room;
   // Honest connecting state: if the peer has not connected after 10s,
   // say why and offer a Retry instead of spinning forever.
   const [slowConnect, setSlowConnect] = useState(false);
@@ -322,7 +322,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   return (
     <div className="card">
       <h2>📞 Live Room: {code} {isHost ? '(you are the host)' : ''}</h2>
-      <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : 'Connecting…'}</p>
+      <p className="muted">Real call with real people. Share the code only with friends you trust. {connected ? 'Connected.' : hostLeaseWarning ? 'Checking invite availability…' : isHost ? 'Opening room…' : 'Connecting…'}</p>
       <p className="small">Direct connections only for now. If you cannot connect, try the same Wi-Fi or use another calling app.</p>
       {isHost && connected && (
         <section className="notice" aria-label="Join requests">
@@ -344,7 +344,14 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
           )}
         </section>
       )}
-      {!connected && !error && slowConnect && (
+      {isHost && hostLeaseWarning && !error && (
+        <div className="notice" role="status">
+          <b>New guests may not be able to join.</b> Keep this tab open while we check the room connection. People already in the call may still be connected.
+          <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>Restart connection</button></div>
+          <p className="small">Restarting disconnects everyone. They will need to request to join again.</p>
+        </div>
+      )}
+      {!connected && !error && !hostLeaseWarning && slowConnect && (
         <div className="notice" role="status">
           <b>Still connecting…</b> The call server is reachable but this network is slow. Tap Retry, or check that your friend opened the same code.
           <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => setAttempt((a) => a + 1)}>↻ Retry connection</button></div>
@@ -421,7 +428,7 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
             </div>
           ))}
           {coach && <RehamCoachTile />}
-          {remotes.length === 0 && <p className="muted">Waiting for friends to join with code <b>{code}</b>…</p>}
+          {connected && remotes.length === 0 && <p className="muted">Waiting for friends to join with code <b>{code}</b>…</p>}
         </div>
       )}
       {stage && isHost && remotes.length > 0 && (
