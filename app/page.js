@@ -1192,16 +1192,16 @@ function TeamPanel({ group, onReport }) {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', fontSize: 12.5, borderCollapse: 'collapse' }}>
                   <thead><tr style={{ textAlign: 'left' }}><th>Name</th><th>Lessons</th><th>Avg</th><th>XP</th><th>Cert</th><th>Report</th></tr></thead>
-                  <tbody>{data.rows.map((r, i) => <tr key={i}><td>{r.name}</td><td>{r.lessonsDone}</td><td>{r.avgScore ?? '—'}</td><td>{r.xp}</td><td>{r.certificates || '—'}</td><td><a href={`/api/groups/${group.id}/report-pdf?member=${r.id}&level=${repLevel}`} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>PDF</a></td></tr>)}</tbody>
+                  <tbody>{data.rows.map((r, i) => <tr key={i}><td>{r.name}</td><td>{r.lessonsDone}</td><td>{r.avgScore ?? '—'}</td><td>{r.xp}</td><td>{r.certificates || '—'}</td><td><a href={`/api/groups/${group.id}/report-pdf?member=${r.id}&level=${repLevel}`} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Print student report</a></td></tr>)}</tbody>
                 </table>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 <select value={repLevel} onChange={(e) => setRepLevel(e.target.value)} aria-label="Report level" style={{ padding: '4px 6px' }}><option value="all">All levels</option>{['A1', 'A2', 'B1', 'B2', 'C1'].map((l) => <option key={l} value={l}>Level {l}</option>)}</select>
-                <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/api/groups/${group.id}/report-pdf?member=all&level=${repLevel}`} target="_blank" rel="noreferrer">📄 Team report (PDF)</a>
+                <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/api/groups/${group.id}/report-pdf?member=all&level=${repLevel}`} target="_blank" rel="noreferrer">📄 Print team report</a>
                 <a className="btn btn-sm" style={{ textDecoration: 'none' }} href={`/api/groups/${group.id}/team?format=csv`}>⬇ Excel (CSV)</a>
-                <button className="btn btn-sm ghost" onClick={() => onReport({ title: `Team Progress — ${group.name}`, score: data.summary.avgScore ?? 0, rows: [['Members', data.summary.members], ['Started', `${data.summary.active} (${data.summary.completionRate}%)`], ['Team average', data.summary.avgScore ?? '—'], ...data.rows.map((r) => [r.name, `${r.lessonsDone} lessons • avg ${r.avgScore ?? '—'} • ${r.xp} XP${r.certificates ? ' • cert ' + r.certificates : ''}`])], strengths: ['Progress is shown only to the team manager.'], improvements: [], tips: [] })}>📄 PDF report</button>
+                <button className="btn btn-sm ghost" onClick={() => onReport({ title: `Team Progress — ${group.name}`, score: data.summary.avgScore ?? 0, rows: [['Members', data.summary.members], ['Started', `${data.summary.active} (${data.summary.completionRate}%)`], ['Team average', data.summary.avgScore ?? '—'], ...data.rows.map((r) => [r.name, `${r.lessonsDone} lessons • avg ${r.avgScore ?? '—'} • ${r.xp} XP${r.certificates ? ' • cert ' + r.certificates : ''}`])], strengths: ['Progress is shown only to the team manager.'], improvements: [], tips: [] })}>📄 Preview summary</button>
               </div>
-              <p className="small">Members are told that the team manager can see their lessons, scores and XP (never their chats).</p>
+              <p className="small">Members are told that you can see their lessons, scores and XP. Reports do not include chat messages. Messages posted in the group are visible to its members, including you.</p>
             </>
           )}
         </div>
@@ -1489,7 +1489,17 @@ function ProgressTab({ user, progress, refresh, onReport, onUserChanged }) {
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: 'var(--warnink)' }}>MUFA ENGLISH CERTIFICATE</div>
             <h3>Level {c.level} — {LEVEL_INFO[c.level]?.name}</h3>
             <p className="muted">Awarded to {user.name} • Average score {c.avg}% • {c.lessonsCompleted ? `${c.lessonsCompleted} lessons completed` : ''} • {new Date(c.at).toLocaleDateString()}</p>
-            <button className="btn btn-sm" onClick={() => onReport({ title: `Certificate — Level ${c.level}`, score: c.avg, rows: [['Level', `${c.level} — ${LEVEL_INFO[c.level]?.name}`], ['Average score', `${c.avg}%`], ['Lessons completed', c.lessonsCompleted ? `${c.lessonsCompleted} of ${levelCompletion(progress, c.level).total}` : '—'], ['Awarded', new Date(c.at).toLocaleDateString()]], strengths: [`Completed Level ${c.level} with an average of ${c.avg}%.`], improvements: ['Move on to the next level and keep your streak alive.'], tips: ['Speak every day — even five minutes counts.'] })}>📄 Print certificate</button>
+            <button className="btn btn-sm" onClick={() => onReport({
+              title: `Practice certificate: Level ${c.level}`,
+              rows: [
+                ['Level', `${c.level} (${LEVEL_INFO[c.level]?.name})`],
+                ['Level average at award', `${c.avg}%`],
+                ...(Number.isFinite(c.lessonsCompleted) ? [['Lessons completed at award', c.lessonsCompleted]] : []),
+                ...(Number.isFinite(c.qualifyingLessons) ? [['Quizzes with 70% or more', c.qualifyingLessons]] : []),
+                ['Awarded', new Date(c.at).toLocaleDateString()],
+              ],
+              footer: 'Awarded for meeting MUFA’s practice requirements. This does not certify language proficiency or indicate that every lesson in the level was completed.',
+            })}>📄 Print certificate</button>
           </div>
         ))}
       </div>
