@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { LEVELS, LEVEL_INFO, SKILLS, LESSONS, lessonsFor, PHONICS, SITUATIONS, CONVERSATIONS, COACH_QUESTIONS, PRON_STAGES, LIVE_TALKS, INTERVIEW_SUBJECTS, LIVE_TOPICS } from './data/content';
-import { INTERVIEW_TYPES, INTERVIEW_DIFFICULTIES } from './data/interviews';
+import { INTERVIEW_TYPES, INTERVIEW_DIFFICULTIES, interviewTitle } from './data/interviews';
 import { BADGES, earnedBadges, weeklyGoal } from './lib/tokens';
 import { miaReplyFor } from './lib/mia';
 import { firstName, displaySpeaker } from './lib/personalize';
@@ -441,6 +441,9 @@ function HomeTab({ user, progress, goTab, lite3D, accent }) {
   const goal = weeklyGoal(progress);
   const [onboard, setOnboard] = useState(null);
   const [draft, setDraft] = useState(null);
+  const draftType = INTERVIEW_TYPES.some(({ id }) => id === draft?.type) ? draft.type : 'teaching';
+  const draftSubject = INTERVIEW_SUBJECTS.includes(draft?.subject) ? draft.subject : undefined;
+  const draftLabel = interviewTitle(draftType, draftSubject);
   const pickAccent = !accent;
   useEffect(() => {
     try {
@@ -483,7 +486,7 @@ function HomeTab({ user, progress, goTab, lite3D, accent }) {
       {draft && (
         <div className="card" style={{ borderColor: '#f59e0b' }}>
           <h2>🎓 Continue your interview</h2>
-          <p className="muted">You stopped at question {(draft.qi || 0) + 1} of 11 — {INTERVIEW_SUBJECTS.includes(draft.subject) ? draft.subject : 'Science'}. Your answers so far are saved.</p>
+          <p className="muted">You stopped at question {(draft.qi || 0) + 1} of 11 — {draftLabel}. Your answers so far are saved.</p>
           <button className="btn block" onClick={() => goTab('interview')}>Continue where you stopped →</button>
         </div>
       )}
