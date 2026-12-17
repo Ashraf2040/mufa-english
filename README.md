@@ -202,20 +202,7 @@ Every account has a `role`: `admin` or `user` (default `user`).
   users' private group chats or passwords. Passwords are PBKDF2-hashed
   and never visible to anyone; the admin API returns account + progress
   summaries only, never hashes, salts or chat contents.
-- **Bootstrap:** the owner's accounts —
-  `ashrafflefl2030@gmail.com` and `m_a199025@yahoo.com` — are granted
-  `admin` by a server-side seed (`seedAdminRoles` in `app/lib/db.js`)
-  that runs **only while no admin exists yet**. It sets the `role` field
-  on accounts that already exist; it never sets or changes any password
-  and never locks anyone out — if it finds no matching account it simply
-  does nothing. More admins can be added with the `MUFA_ADMIN_EMAILS`
-  env var in Vercel (comma-separated emails); anyone signing up with a
-  listed email gets `admin` immediately.
-- **Manual path (if the seed ever fails):** an existing admin can be
-  created by editing `mufa-db.json` in the Vercel Blob store and setting
-  `"role": "admin"` on the owner's user record — no password change is
-  needed. (The seed re-runs on every load until an admin exists, so this
-  should not be needed.)
+- **Roles:** new accounts are learners. Existing administrators keep their stored role. Admin access is granted only by an authorized operator after verifying the intended account; neither signing up nor loading the app grants an admin role.
 
 ## API routes
 
