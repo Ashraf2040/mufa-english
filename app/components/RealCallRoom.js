@@ -60,7 +60,7 @@ export function VideoTile({ stream, label, mine, active, small, note, camOff, ha
     // Local previews never receive the mic or captured screen audio.
     // Keep the original stream for sending and recording.
     element.srcObject = mine ? new MediaStream(stream.getVideoTracks()) : stream;
-    return () => { element.srcObject = null; };
+    return () => { element.pause(); element.srcObject = null; };
   }, [stream, mine, attach]);
   return (
     <figure className="video-tile" style={{ position: 'relative', borderRadius: small ? 10 : 16, overflow: 'hidden', background: showVideo ? '#0b1f1e' : '#f0fdfa', margin: 0, minHeight: small ? 72 : 140, flex: small ? '0 0 132px' : undefined, outline: active ? '3px solid #f59e0b' : '3px solid transparent', outlineOffset: 1 }}>
@@ -153,6 +153,20 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   const [attempt, setAttempt] = useState(0);
   const [wantsCamera, setWantsCamera] = useState(video);
   const [wantsMic, setWantsMic] = useState(audio);
+  const [report, setReport] = useState(null);
+  const inRoom = report === null;
+  // Declare simultaneous microphone and speaker use before device setup.
+  // Safari can otherwise change the audio route as media elements come and go.
+  useEffect(() => {
+    if (!inRoom || !audio) return undefined;
+    const session = navigator.audioSession;
+    if (!session) return undefined;
+    const previous = session.type;
+    try { session.type = 'play-and-record'; } catch { return undefined; }
+    return () => {
+      try { if (session.type === 'play-and-record') session.type = previous; } catch { /* Browser owns the route. */ }
+    };
+  }, [inRoom, audio]);
   const room = useCallRoom(code, name, { video: wantsCamera, audio: wantsMic, isHost, attempt });
   const { local, remotes, chat, setChat, error, muted, connected, send, toggleMute, toggleCamera, cameraOff, toggleHand, handRaised, hands, remove, leave, mediaChecking, mediaIssues, micTrack, cameraTrack, peerLinked, admission, requests, decideAdmission, hostLeaseWarning } = room;
   // Honest connecting state: if the peer has not connected after 10s,
@@ -186,7 +200,6 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
   const seenRef = useRef(0);
   const [turns, setTurns] = useState(0);
   const [words, setWords] = useState(0);
-  const [report, setReport] = useState(null);
   const prevReply = useRef('');
   const [filterNote, setFilterNote] = useState('');
   const [shareNote, setShareNote] = useState('');
@@ -387,50 +400,43 @@ export default function RealCallRoom({ code, name, isHost, video, audio = true, 
       {shareNote && <div className="notice">{shareNote}</div>}
       {rec.recError && <div className="error" role="alert">{rec.recError}</div>}
 
-      {stage ? (
-        <div>
-          <div style={{ background: '#0b1f1e', borderRadius: 16, padding: 10, marginBottom: 8 }}>
-            <p style={{ color: '#fff', margin: '0 0 8px', fontSize: 13.5 }}>
-              <b>{stage.kind === 'screen' ? '🖥️ Screen: ' : stage.kind === 'material' ? '📄 Material: ' : '✏️ Whiteboard: '}{stage.name}</b>
-              <span className="muted" style={{ color: '#a7f3d0' }}> — shared by {stage.byName || stage.by}</span>
-              {iAmStageSharer && stage.kind === 'screen' && <button className="btn danger btn-sm" style={{ marginLeft: 10 }} onClick={stopScreenShare}>Stop sharing</button>}
-              {iAmStageSharer && stage.kind === 'whiteboard' && <button className="btn danger btn-sm" style={{ marginLeft: 10 }} onClick={() => broadcastStage(null)}>Close whiteboard</button>}
-            </p>
-            {stage.kind === 'screen' && (
-              stageScreenStream
-                ? <VideoTile stream={stageScreenStream} label={stage.by === 'me' ? 'Your screen' : `${stage.byName}'s screen`} mine={stage.by === 'me'} />
-                : <p style={{ color: '#fff', textAlign: 'center', padding: 20 }}>Waiting for the shared screen…</p>
-            )}
-            {stage.kind === 'material' && (
-              <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
-                <MaterialStage material={material} bytes={materialBytes.current} isOwner={material?.owner === 'me'} onPage={setMaterialPage} onStop={stopMaterial} canvasRef={stageCanvasRef} />
-              </div>
-            )}
-            {stage.kind === 'whiteboard' && (
-              <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
-                <Whiteboard strokes={boardStrokes} locked={boardLocked} canDraw={isHost || !boardLocked} isHost={isHost} onStroke={pushStroke} onClear={clearBoard} onLock={setBoardLock} canvasRef={stageCanvasRef} />
-              </div>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
-            <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine small active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={mediaChecking ? 'Checking camera…' : ''} />
-            {remotes.map((r) => <VideoTile key={r.id} stream={r.stream} label={r.name} small active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} />)}
-            {coach && <RehamCoachTile small />}
-          </div>
-        </div>
-      ) : (
-        <div className="video-grid">
-          <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={mediaChecking ? 'Checking camera…' : cameraOff ? 'Camera off' : 'Waiting for camera picture…'} />
-          {remotes.map((r) => (
-            <div key={r.id}>
-              <VideoTile stream={r.stream} label={r.name} active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} note={r.camOff ? 'Camera off' : ''} />
-              {isHost && <button className="btn danger btn-sm" style={{ marginTop: 6 }} onClick={() => remove(r.id)} aria-label={`Remove ${r.name} from the call`}>Remove</button>}
+      {stage && (
+        <div style={{ background: '#0b1f1e', borderRadius: 16, padding: 10, marginBottom: 8 }}>
+          <p style={{ color: '#fff', margin: '0 0 8px', fontSize: 13.5 }}>
+            <b>{stage.kind === 'screen' ? '🖥️ Screen: ' : stage.kind === 'material' ? '📄 Material: ' : '✏️ Whiteboard: '}{stage.name}</b>
+            <span className="muted" style={{ color: '#a7f3d0' }}> — shared by {stage.byName || stage.by}</span>
+            {iAmStageSharer && stage.kind === 'screen' && <button className="btn danger btn-sm" style={{ marginLeft: 10 }} onClick={stopScreenShare}>Stop sharing</button>}
+            {iAmStageSharer && stage.kind === 'whiteboard' && <button className="btn danger btn-sm" style={{ marginLeft: 10 }} onClick={() => broadcastStage(null)}>Close whiteboard</button>}
+          </p>
+          {stage.kind === 'screen' && (
+            stageScreenStream
+              ? <VideoTile stream={stageScreenStream} label={stage.by === 'me' ? 'Your screen' : `${stage.byName}'s screen`} mine={stage.by === 'me'} />
+              : <p style={{ color: '#fff', textAlign: 'center', padding: 20 }}>Waiting for the shared screen…</p>
+          )}
+          {stage.kind === 'material' && (
+            <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
+              <MaterialStage material={material} bytes={materialBytes.current} isOwner={material?.owner === 'me'} onPage={setMaterialPage} onStop={stopMaterial} canvasRef={stageCanvasRef} />
             </div>
-          ))}
-          {coach && <RehamCoachTile />}
-          {connected && remotes.length === 0 && <p className="muted">Waiting for friends to join with code <b>{code}</b>…</p>}
+          )}
+          {stage.kind === 'whiteboard' && (
+            <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}>
+              <Whiteboard strokes={boardStrokes} locked={boardLocked} canDraw={isHost || !boardLocked} isHost={isHost} onStroke={pushStroke} onClear={clearBoard} onLock={setBoardLock} canvasRef={stageCanvasRef} />
+            </div>
+          )}
         </div>
       )}
+      {/* Keep one playback element per participant mounted during layout changes. */}
+      <div className={stage ? undefined : 'video-grid'} style={stage ? { display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 } : undefined}>
+        <VideoTile stream={local} label="You" initials={initialsOf(name || 'You')} mine small={!!stage} active={activeSpeaker === 'me'} camOff={cameraOff} hand={handRaised} tileMuted={muted} note={mediaChecking ? 'Checking camera…' : !stage ? cameraOff ? 'Camera off' : 'Waiting for camera picture…' : ''} />
+        {remotes.map((r) => (
+          <div key={r.id} style={stage ? { flex: '0 0 132px' } : undefined}>
+            <VideoTile stream={r.stream} label={r.name} small={!!stage} active={activeSpeaker === r.id} camOff={r.camOff} hand={hands[r.id]} tileMuted={r.muted} note={!stage && r.camOff ? 'Camera off' : ''} />
+            {!stage && isHost && <button className="btn danger btn-sm" style={{ marginTop: 6 }} onClick={() => remove(r.id)} aria-label={`Remove ${r.name} from the call`}>Remove</button>}
+          </div>
+        ))}
+        {coach && <RehamCoachTile small={!!stage} />}
+        {!stage && connected && remotes.length === 0 && <p className="muted">Waiting for friends to join with code <b>{code}</b>…</p>}
+      </div>
       {stage && isHost && remotes.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           {remotes.map((r) => <button key={r.id} className="btn danger btn-sm" onClick={() => remove(r.id)}>Remove {r.name}</button>)}
