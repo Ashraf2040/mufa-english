@@ -19,6 +19,8 @@ export default function Privacy() {
       <p>You always can. If you join a group or team, the group creator (team manager) can see your name, email, lessons, scores and XP. Messages you post in a group are visible to its members, including the group creator. Group reports may include the message being reported. MUFA administrators can see account and progress summaries; that access does not give them general access to group chats.</p>
       <h2 style={h}>Retention and deletion</h2>
       <p>We keep your account data while your account exists. MUFA does not currently offer a self-service account deletion button. An administrator can remove your account, progress, and login sessions. Group messages you posted may remain in the group after account deletion. Deleting your MUFA account does not delete files that other people have saved on their devices, including call recordings.</p>
+      <h2 style={h}>Contact</h2>
+      <p>For privacy questions or to request account deletion, email <a href="mailto:ashrafflefl2030@gmail.com" style={{ textDecoration: 'underline', overflowWrap: 'anywhere' }}>ashrafflefl2030@gmail.com</a>.</p>
       <h2 style={h}>Terms</h2>
       <p>Use the app kindly and lawfully. Scores are practice feedback, not an official language certification. The service is provided as is, with no guarantee of uninterrupted availability.</p>
       <p style={{ color: '#64748b', fontSize: 13 }}>This is a plain-language notice, not legal advice. A company deploying the app should have its own counsel review it.</p>
